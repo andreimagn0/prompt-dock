@@ -1,6 +1,7 @@
 """Database operations for community features."""
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
@@ -28,6 +29,10 @@ class CommunityRepository:
             Rating.skill_id == skill_id,
             Rating.user_id == user_id,
         )
+        return self.db.scalar(statement)
+
+    def get_fork_by_forked_skill(self, forked_skill_id: int):
+        statement = select(Fork).where(Fork.forked_skill_id == forked_skill_id)
         return self.db.scalar(statement)
 
     def get_saved_skill(self, skill_id: int, user_id: int):
@@ -64,6 +69,85 @@ class CommunityRepository:
             .order_by(SavedSkill.created_at.desc())
         )
         return list(self.db.scalars(statement).all())
+
+    def upsert_rating(self, skill_id: int, user_id: int, value: int) -> Rating:
+        """Create the user's rating for a skill, or change it if one exists.
+
+        The unique constraint on (skill_id, user_id) keeps one rating per user.
+        If two requests race and the insert loses, update the row that won.
+        """
+
+        rating = self.get_rating(skill_id, user_id)
+        if rating is not None:
+            rating.value = value
+            self.db.commit()
+        else:
+            rating = Rating(skill_id=skill_id, user_id=user_id, value=value)
+            self.db.add(rating)
+            try:
+                self.db.commit()
+            except IntegrityError:
+                self.db.rollback()
+                rating = self.get_rating(skill_id, user_id)
+                if rating is None:
+                    raise
+                rating.value = value
+                self.db.commit()
+
+        self.db.refresh(rating)
+        return rating
+
+    def create_fork_copy(self, original: Skill, user_id: int, title: str) -> Fork:
+        """Copy a skill for user_id and record the fork in one transaction.
+
+        Only the skill's own fields are copied. Ratings, comments, saves,
+        versions, and ownership stay with the original.
+        """
+
+        copy = Skill(
+            title=title,
+            description=original.description,
+            content=original.content,
+            category_id=original.category_id,
+            is_public=original.is_public,
+            user_id=user_id,
+            parent_skill_id=original.id,
+        )
+        try:
+            self.db.add(copy)
+            self.db.flush()  # assigns copy.id without committing
+            fork = Fork(
+                original_skill_id=original.id,
+                forked_skill_id=copy.id,
+                user_id=user_id,
+            )
+            self.db.add(fork)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+
+        self.db.refresh(fork)
+        return fork
+
+    def link_fork(self, original: Skill, forked: Skill, user_id: int) -> Fork:
+        """Record an existing skill as a fork of original in one transaction."""
+
+        try:
+            forked.parent_skill_id = original.id
+            fork = Fork(
+                original_skill_id=original.id,
+                forked_skill_id=forked.id,
+                user_id=user_id,
+            )
+            self.db.add(fork)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+
+        self.db.refresh(fork)
+        return fork
 
     def add(self, record):
         self.db.add(record)
