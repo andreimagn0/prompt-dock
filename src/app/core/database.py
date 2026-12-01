@@ -20,7 +20,14 @@ connect_args = (
     else {}
 )
 
-engine = create_engine(settings.database_url, connect_args=connect_args)
+# create_engine() does not open a connection, so importing this module never
+# requires the database server to be running. pool_pre_ping replaces pooled
+# connections that a database restart has closed.
+engine = create_engine(
+    settings.database_url,
+    connect_args=connect_args,
+    pool_pre_ping=True,
+)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
