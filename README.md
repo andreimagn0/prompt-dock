@@ -255,7 +255,27 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-To run them against the dev server instead, set `E2E_BASE_URL=http://localhost:3000`.
+### Test Coverage
+
+Coverage reports can be generated for both the backend and frontend.
+
+**Backend coverage** (run from the project root):
+
+```bash
+uv run pytest --cov=app --cov-report=term-missing
+```
+
+This runs the backend tests and displays a coverage summary, including lines that were missed.
+
+**Frontend coverage** (run from the `frontend/` folder):
+
+```bash
+npm run test:coverage
+```
+
+This runs the frontend Jest tests and displays statements, branches, functions, and lines covered.
+
+Generated coverage reports are ignored by Git and are not included in commits.
 
 ## Main Features
 
