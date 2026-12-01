@@ -2,13 +2,130 @@
 
 Prompt Dock is a website where users can create, discover, save, rate, and share AI prompts and skills.
 
-The backend uses FastAPI, SQLAlchemy, SQLite, Pydantic, JWT authentication, password hashing, and pytest.
+The backend uses FastAPI, SQLAlchemy, PostgreSQL, Pydantic, JWT authentication, password hashing, and pytest.
 
 The frontend uses Next.js (App Router), React, TypeScript, Axios, Tailwind CSS, ShadCN UI, Jest, and React Testing Library.
 
-## Setup
+## Run with Docker
 
-You will need Python 3.12 or newer, `uv`, and Node.js with `npm`.
+This is the quickest way to run the whole app. You only need Docker with Docker Compose.
+
+1. Clone the repository and enter the project folder:
+
+   ```bash
+   git clone https://github.com/andreimagn0/prompt-dock.git
+   cd prompt-dock
+   ```
+
+2. Create your environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   The defaults work for local development as they are. The placeholder `SECRET_KEY` is only accepted while `ENVIRONMENT=development`. The `POSTGRES_*` values are local development credentials. Change them if you like, but keep the password free of `@`, `:`, and `/`. Do not commit `.env` to GitHub.
+
+3. Build and start PostgreSQL, the API, the frontend, and the Caddy HTTPS proxy:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   PostgreSQL starts first. The API waits until the database is healthy, adds the sample data, and then starts. The frontend and Caddy start once the API is up.
+
+4. Open the app:
+
+   - App: `https://localhost` (`http://localhost` redirects here)
+   - API: `https://localhost/api/v1`
+   - API docs (FastAPI): `https://localhost/docs`
+   - PostgreSQL: `localhost:5432`, from your machine only (user, password, and database name from `.env`)
+
+   The first time, the browser warns that the certificate is not trusted. See [Local HTTPS certificate](#local-https-certificate).
+
+To stop the services, press Ctrl+C, or run this from another terminal:
+
+```bash
+docker compose down
+```
+
+Your data is kept in the `postgres-data` volume, so it is still there the next time you run `docker compose up`.
+
+To reset the database, remove the volume as well:
+
+```bash
+docker compose down -v
+```
+
+The next `docker compose up` creates an empty database and adds the sample data again.
+
+How the services connect:
+
+```text
+browser ──https://localhost──► caddy (ports 80, 443)
+                                 ├─ /api/*, /docs, /openapi.json ─► api:8000 ─► db:5432
+                                 └─ everything else ─────────────► web:3000
+```
+
+- Caddy is the only service published on ports 80 and 443. It ends HTTPS and forwards requests to the API and frontend over the internal Docker network. The API (8000) and frontend (3000) are not published on your machine.
+- The frontend is built with `NEXT_PUBLIC_API_URL=/api/v1`, a same-origin path. The browser calls `https://localhost/api/v1/...`, so there are no mixed-content or CORS problems. The value is built into the frontend, so run `docker compose up --build` after changing it. Only set `PUBLIC_API_URL` in `.env` if the API is served from a different HTTPS origin.
+- The API reaches PostgreSQL at the Docker hostname `db`. Compose builds this URL from the `POSTGRES_*` values in `.env`: `postgresql+psycopg://promptdock:promptdock@db:5432/promptdock`. It overrides the `DATABASE_URL` in `.env`, which is only for running the API outside Docker.
+- PostgreSQL is published on `127.0.0.1` only, for running the API outside Docker. If port 5432 is already in use on your machine, set `POSTGRES_PORT` in `.env` to another port such as `5433`. This only changes the port on your machine. The API still uses `db:5432`.
+- If your `.env` was created before HTTPS was added, it may still contain `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`. Docker no longer reads that value, so you can delete it.
+
+### Local HTTPS certificate
+
+For `localhost`, Caddy creates its own certificate authority (CA) and signs the certificate with it. Your browser and `curl` do not know this CA, so they show a warning such as "Your connection is not private". This is expected for local development.
+
+You can either:
+
+- Accept the warning in the browser for `https://localhost`, or
+- Trust Caddy's local CA on your machine. Copy the root certificate out of the container:
+
+  ```bash
+  docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-local-root.crt
+  ```
+
+  Then add it to your system trust store (on macOS, open it in Keychain Access and set it to "Always Trust"). Only do this on your own development machine. The file is ignored by git; do not commit it.
+
+The CA and certificates are stored in the `caddy-data` Docker volume, so they stay the same between restarts. `docker compose down -v` deletes them, and Caddy creates a new CA on the next start.
+
+For command-line checks, use `curl -k` to skip certificate verification:
+
+```bash
+curl -I http://localhost                      # 308 redirect to https://localhost/
+curl -k https://localhost                     # frontend
+curl -k https://localhost/api/v1/categories   # API through the proxy
+curl -k https://localhost/api/v1/users/me     # 401 without a login
+```
+
+The Playwright tests also run against `https://localhost` and ignore the local certificate.
+
+### Production domain and secrets
+
+To deploy with a real domain, point the domain's DNS at the server, make sure ports 80 and 443 are reachable from the internet, and set these values in the server's `.env`:
+
+```bash
+ENVIRONMENT=production
+SECRET_KEY=<output of: python -c "import secrets; print(secrets.token_urlsafe(48))">
+POSTGRES_PASSWORD=<a new strong password, without @ : />
+
+SITE_ADDRESS=promptdock.example.com
+CADDY_TLS=admin@example.com              # an email address: Caddy gets a Let's Encrypt certificate
+ALLOWED_HOSTS=promptdock.example.com
+ALLOWED_ORIGINS=https://promptdock.example.com
+```
+
+- With `ENVIRONMENT=production`, the API refuses to start if `SECRET_KEY` is missing, shorter than 32 bytes, or one of the placeholder values. It also refuses `*` in `ALLOWED_HOSTS`.
+- `ALLOWED_ORIGINS` never accepts `*`, because the API allows the login cookie on cross-origin requests.
+- `ALLOWED_HOSTS` must include the domain in `SITE_ADDRESS`. Requests with any other `Host` header get a 400 response.
+- The login cookie is marked `Secure` in Docker (`COOKIE_SECURE=true`) and in production.
+- Keep `.env` out of git and backups that others can read. Rotating `SECRET_KEY` logs every user out.
+- After HTTPS works on the real domain, consider enabling the `Strict-Transport-Security` line in `Caddyfile`. Leave it off for `localhost`.
+- The API container adds the sample users (`alice` and `bob`, password `password123`) on every start. Remove the seed step from the `api` command in `docker-compose.yml` before deploying publicly.
+
+## Setup without Docker
+
+You will need Python 3.12 or newer, `uv`, Node.js with `npm`, and a running PostgreSQL server.
 
 Clone the repository and enter the project folder:
 
@@ -29,9 +146,17 @@ Create a local environment file:
 cp .env.example .env
 ```
 
-Open `.env` and replace the placeholder `SECRET_KEY` with a secure secret. Do not commit `.env` to GitHub.
+The placeholder `SECRET_KEY` works while `ENVIRONMENT=development`. Replace it for anything shared or deployed. Do not commit `.env` to GitHub.
 
-Make sure `ALLOWED_ORIGINS` in `.env` includes `http://localhost:3000`. Otherwise the browser blocks requests from the frontend.
+Make sure `ALLOWED_ORIGINS` in `.env` includes `http://localhost:3000` and `ALLOWED_HOSTS` includes `localhost`. Otherwise the browser blocks requests from the frontend, or the API answers with 400.
+
+This setup runs over plain HTTP on `localhost`, without Caddy. The frontend calls the API directly at `http://localhost:8000/api/v1` (`NEXT_PUBLIC_API_URL` in `frontend/.env.local`), and the login cookie is not marked `Secure` while `ENVIRONMENT=development`.
+
+The API connects to PostgreSQL using `DATABASE_URL` in `.env`. The easiest way to get a matching database is to start only the database container:
+
+```bash
+docker compose up -d db
+```
 
 ## Run the Backend
 
@@ -99,24 +224,6 @@ http://localhost:3000
 
 The backend needs to be running at the same time.
 
-## Run with Docker
-
-If you have Docker installed, you can run the whole app with one command instead of the steps above.
-
-Create `.env` first (see Setup), then run:
-
-```bash
-docker compose up --build
-```
-
-The frontend runs at `http://localhost:3000` and the backend at `http://localhost:8000`. Sample data is added automatically.
-
-To stop it, press Ctrl+C. To reset the database, run:
-
-```bash
-docker compose down -v
-```
-
 ## Run the Tests
 
 Run all tests with:
@@ -135,12 +242,34 @@ npm test
 
 The frontend tests use Jest and React Testing Library and live in `frontend/src/__tests__/`.
 
-The UI tests use Playwright and live in `frontend/e2e/`. They run in a real browser against the running app, so start it first with `docker compose up --build`. Then, from the `frontend/` folder:
+The UI tests use Playwright and live in `frontend/e2e/`. They run in a real browser against the running app at `https://localhost`, so start it first with `docker compose up --build`. Then, from the `frontend/` folder:
 
 ```bash
 npx playwright install chromium
 npm run test:e2e
 ```
+
+### Test Coverage
+
+Coverage reports can be generated for both the backend and frontend.
+
+**Backend coverage** (run from the project root):
+
+```bash
+uv run pytest --cov=app --cov-report=term-missing
+```
+
+This runs the backend tests and displays a coverage summary, including lines that were missed.
+
+**Frontend coverage** (run from the `frontend/` folder):
+
+```bash
+npm run test:coverage
+```
+
+This runs the frontend Jest tests and displays statements, branches, functions, and lines covered.
+
+Generated coverage reports are ignored by Git and are not included in commits.
 
 ## Main Features
 
@@ -222,13 +351,15 @@ To add a page, create a folder in `app/` with a `page.tsx` inside it. Pages that
 
 ## Database
 
-The project uses SQLite by default. The database URL is:
+The project uses PostgreSQL. Outside Docker, the default database URL is:
 
 ```text
-sqlite:///./prompt_dock.db
+postgresql+psycopg://promptdock:promptdock@localhost:5432/promptdock
 ```
 
-The database tables are created when the application starts.
+Inside Docker Compose, the API uses the hostname `db` instead of `localhost`.
+
+The database tables are created when the application starts. The automated tests use a temporary SQLite database, so they do not need PostgreSQL running.
 
 ## Authentication and Security
 
@@ -236,7 +367,18 @@ Passwords are hashed before being stored. Password hashes are not included in AP
 
 Users need a valid JWT to access protected routes. Users can only edit or delete their own skills.
 
-The application also includes CORS configuration and request logging. Logs include the request method, path, status code, and processing time, but do not include passwords or JWT tokens.
+Security settings:
+
+- **Secrets:** outside development, the API will not start without a strong `SECRET_KEY` (see [Production domain and secrets](#production-domain-and-secrets)). Startup errors name the setting that is wrong but never print its value.
+- **CORS:** only the origins in `ALLOWED_ORIGINS` may call the API from a browser. Wildcards are refused because credentials are allowed.
+- **Trusted hosts:** the API only answers to the hosts in `ALLOWED_HOSTS`.
+- **Security headers:** the API, the Next.js app, and Caddy send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Permissions-Policy` that turns off camera, microphone, geolocation, payment, and USB access. There is no `Content-Security-Policy` yet, because Next.js needs nonces for its inline scripts.
+- **Cookies:** the login cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` behind HTTPS.
+- **Logs:** request logs include the method, path, status code, and processing time only. Query strings, headers, cookies, bodies, passwords, and JWTs are not logged.
+
+### Dependency audit
+
+`npm audit --omit=dev` (packages used by the running app) reports no vulnerabilities. `npm audit` still reports moderate warnings in development-only packages: `glob` and `minimatch` pulled in by Jest 30.5 (through `test-exclude` and `@jest/reporters`). The only automatic fix (`npm audit fix --force`) downgrades Jest, so it was not applied. These packages run only during tests and are not part of the production build.
 
 ## Team Workflow
 

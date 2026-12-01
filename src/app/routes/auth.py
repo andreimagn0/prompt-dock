@@ -45,12 +45,18 @@ def login(
         value=token,
         httponly=True,
         samesite="lax",
-        secure=settings.environment == "production",
+        secure=settings.secure_cookies,
         max_age=settings.access_token_expire_minutes * 60,
     )
 
     return Token(access_token=token)
 
 @router.post("/auth/logout", status_code=204)
-def logout(response: Response) -> None: 
-    response.delete_cookie("access_token")
+def logout(response: Response) -> None:
+    # Match the attributes used when setting the cookie so browsers clear it.
+    response.delete_cookie(
+        "access_token",
+        httponly=True,
+        samesite="lax",
+        secure=settings.secure_cookies,
+    )
