@@ -97,6 +97,7 @@ describe("AuthProvider", () => {
         renderWithAuth(<Navbar />)
 
         fireEvent.click((await screen.findAllByRole("button", { name: "Logout" }))[0])
+        fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
 
         expect((await screen.findAllByRole("link", { name: "Log in" })).length).toBeGreaterThan(0)
         expect(screen.queryByRole("link", { name: "alice" })).toBeNull()

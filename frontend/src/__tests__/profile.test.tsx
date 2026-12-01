@@ -149,6 +149,7 @@ describe("ProfilePage sign out", () => {
         await openProfile()
 
         fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
+        fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
 
         await waitFor(() => expect(screen.queryByRole("heading", { name: "@alice" })).toBeNull())
         expect(logout).toHaveBeenCalledTimes(1)
