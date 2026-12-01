@@ -40,8 +40,7 @@ __pycache__/
 # ==========================================
 management/
 *.pdf
-# Coverage reports
-coverage/
-htmlcov/
+# Test coverage output
 .coverage
-.coverage.*
+coverage/
+**/coverage/
