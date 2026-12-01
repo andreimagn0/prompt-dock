@@ -121,7 +121,7 @@ ALLOWED_ORIGINS=https://promptdock.example.com
 - The login cookie is marked `Secure` in Docker (`COOKIE_SECURE=true`) and in production.
 - Keep `.env` out of git and backups that others can read. Rotating `SECRET_KEY` logs every user out.
 - After HTTPS works on the real domain, consider enabling the `Strict-Transport-Security` line in `Caddyfile`. Leave it off for `localhost`.
-- The API container adds the sample users (`alice` and `bob`, password `password123`) on every start. Remove the seed step from the `api` command in `docker-compose.yml` before deploying publicly.
+- The API container runs the seed on every start. With `ENVIRONMENT=production` it skips itself and adds nothing, but remove the seed step from the `api` command in `docker-compose.yml` before deploying publicly anyway. See [Sample Data](#sample-data).
 
 ## Setup without Docker
 
@@ -180,20 +180,43 @@ http://127.0.0.1:8000/docs
 
 ## Sample Data
 
-Fill your local database with sample categories, users, and skills:
+The seed adds presentation data so every feature can be shown right away: discovery, saving, rating, commenting, versioning, and forking. Docker Compose runs it automatically each time the API container starts. To run it yourself against the database in `DATABASE_URL`:
 
 ```bash
 PYTHONPATH=src uv run python -m app.seed
 ```
 
-Run it from the project folder, not from `src/`. It is safe to run more than once.
+Run it from the project folder, not from `src/`. With Docker, run it inside the API container instead:
 
-It creates two users you can log in with:
+```bash
+docker compose exec api sh -c "PYTHONPATH=src uv run --no-dev python -m app.seed"
+```
 
-| Username | Password |
-|---|---|
-| `alice` | `password123` |
-| `bob` | `password123` |
+It is safe to run more than once. Each record is looked up first and only created if it is missing, so a second run prints `Seed data already present. Nothing added.` It never updates or deletes existing rows: if you change a demo password, edit a seeded skill, or change a rating, the seed leaves it alone. It only runs when `ENVIRONMENT` is a local value (`development`, `dev`, `local`, `test`, `testing`) and skips itself otherwise.
+
+Demo accounts. **Development only:** these passwords are public, so never seed a shared or deployed database.
+
+| Username | Email | Password |
+|---|---|---|
+| `alice` | `alice@example.com` | `password123` |
+| `bob` | `bob@example.com` | `password123` |
+| `carol` | `carol@example.com` | `password123` |
+
+Passwords are stored as Argon2 hashes, the same as accounts created through sign up.
+
+What a fresh database gets:
+
+| Data | Count | Examples |
+|---|---|---|
+| Categories | 10 | Coding & Technology, Cooking & Recipes, each with a description |
+| Skills | 15 | 14 public; `Interview prep coach` is private to alice |
+| Skill versions | 5 | `Code review checklist` (bob) has versions 1 to 3; `Meeting notes to action items` (carol) has 1 and 2 |
+| Forks | 3 | bob's `Plan 5 vegetarian dinners from my fridge`, carol's unchanged `Tone control for emails (Fork)`, alice's `Code review checklist for Python` |
+| Ratings | 21 | From all three users. Nobody rates their own skill |
+| Saved skills | 9 | Three per user, shown on each profile |
+| Comments | 9 | Including a short back-and-forth on `Code review checklist` |
+
+Dates are spread over the past few weeks so sorting by newest or oldest shows a difference. To start again from a clean database with Docker, run `docker compose down -v` and then `docker compose up --build` (this deletes all local data; see [Existing databases](#existing-databases)).
 
 ## Run the Frontend
 
@@ -232,9 +255,9 @@ Run all tests with:
 uv run pytest
 ```
 
-The tests cover authentication, users, categories, skills, community features, database behavior, repositories, schemas, and settings.
+The tests cover authentication, users, categories, skills, community features, database behavior, repositories, schemas, settings, and the sample data seed.
 
-Most tests use a temporary SQLite database. `tests/test_postgres.py` checks foreign-key and deletion behavior against PostgreSQL and is skipped unless `TEST_DATABASE_URL` is set. Each test creates its own schema and drops it afterwards, but point it at a separate test database, not your development one:
+Most tests use a temporary SQLite database. `tests/test_postgres.py` checks foreign-key and deletion behavior, and that the seed can run twice without duplicates, against PostgreSQL and is skipped unless `TEST_DATABASE_URL` is set. Each test creates its own schema and drops it afterwards, but point it at a separate test database, not your development one:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/promptdock_test uv run pytest tests/test_postgres.py

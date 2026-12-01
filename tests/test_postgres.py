@@ -34,7 +34,9 @@ from app.models import (
     User,
 )
 from app.repository import community as community_repository
+from app.seed import seed
 from tests.test_community import auth, count, make_category, make_skill, make_user
+from tests.test_seed import counts
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 
@@ -313,3 +315,17 @@ def test_rating_persists_and_is_returned_on_later_requests(
     assert mine.json()["value"] == 5
     assert client.get(f"/skills/{skill.id}").json()["average_rating"] == 5.0
     assert count(session, Rating) == 1
+
+
+# presentation seed
+
+
+def test_seed_runs_twice_without_duplicates(session: Session) -> None:
+    first = seed(session)
+    after_first = counts(session)
+
+    second = seed(session)
+
+    assert sum(first.values()) > 0
+    assert sum(second.values()) == 0
+    assert counts(session) == after_first
