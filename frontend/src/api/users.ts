@@ -8,6 +8,7 @@ export type UpdateUserData = {
     current_password: string
     username?: string
     email?: string
+    new_password?: string
 }
 
 export const updateMe = (data: UpdateUserData) => 

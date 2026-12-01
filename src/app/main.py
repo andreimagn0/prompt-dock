@@ -4,7 +4,10 @@ from contextlib import asynccontextmanager
 from time import perf_counter
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import app.models
@@ -80,6 +83,23 @@ async def log_requests(request: Request, call_next):
     )
 
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_without_input(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Same 422 body as FastAPI's default, minus each error's "input".
+
+    The default echoes the submitted value, and for a missing field the whole
+    request body, which would send passwords back in the response.
+    """
+
+    errors = [
+        {key: value for key, value in error.items() if key != "input"}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
 # Reject requests whose Host header is not ours (host header injection).

@@ -6,11 +6,12 @@ import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { getErrorMessage } from "@/api/api"
 import type { User } from "@/api/auth"
-import { deleteMe, getUserSkills, updateMe } from "@/api/users"
+import { deleteMe, getUserSkills, updateMe, type UpdateUserData } from "@/api/users"
 import { getSavedSkills, type SavedSkill } from "@/api/community"
 import type { SkillList } from "@/api/skills"
 import { getCategories, type Category } from "@/api/categories"
 import { cn } from "@/lib/utils"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -157,18 +158,31 @@ function EditProfileForm({ user }: { user: User }) {
     const [username, setUsername] = useState(user.username)
     const [email, setEmail] = useState(user.email)
     const [currentPassword, setCurrentPassword] = useState("")
+    const [newPassword, setNewPassword] = useState("")
+    const [confirmNewPassword, setConfirmNewPassword] = useState("")
     const [error, setError] = useState("")
     const [submitting, setSubmitting] = useState(false)
 
     async function handleSubmit(e: SubmitEvent) {
         e.preventDefault()
         setError("")
+
+        if (newPassword !== confirmNewPassword) {
+            setError("New passwords do not match")
+            return
+        }
+
         setSubmitting(true)
 
+        const data: UpdateUserData = { current_password: currentPassword, username, email }
+        if (newPassword) data.new_password = newPassword // blank means keep the current password
+
         try { 
-            const updated = await updateMe({ current_password: currentPassword, username, email })
+            const updated = await updateMe(data)
             setUser(updated)
             setCurrentPassword("")
+            setNewPassword("")
+            setConfirmNewPassword("")
             toast.success("Profile updated")
         } catch (err) {
             setError(getErrorMessage(err))
@@ -195,8 +209,23 @@ function EditProfileForm({ user }: { user: User }) {
         </div>
 
         <div className="flex flex-col gap-2">
+            <Label htmlFor="newPassword">New password</Label>
+            <Input id="newPassword" type="password" autoComplete="new-password"
+            minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH}
+            placeholder="Leave blank to keep your password" value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)} />
+        </div>
+
+        <div className="flex flex-col gap-2">
+            <Label htmlFor="confirmNewPassword">Confirm new password</Label>
+            <Input id="confirmNewPassword" type="password" autoComplete="new-password"
+            required={newPassword !== ""} value={confirmNewPassword}
+            onChange={(e) => setConfirmNewPassword(e.target.value)} />
+        </div>
+
+        <div className="flex flex-col gap-2">
             <Label htmlFor="currentPassword">Current password</Label>
-            <Input id="currentPassword" type="password" required value={currentPassword}
+            <Input id="currentPassword" type="password" autoComplete="current-password" required value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)} />
         </div>
 

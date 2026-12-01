@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import jwt
+from fastapi import Response
 from pwdlib import PasswordHash
 from .settings import settings
 
@@ -20,3 +21,15 @@ def create_access_token(user_id: int) -> str:
         algorithm=settings.algorithm)
 
     return encoded_jwt
+
+
+def clear_login_cookie(response: Response) -> None:
+    """Delete the login cookie, matching the attributes used when it was set
+    so browsers actually remove it."""
+
+    response.delete_cookie(
+        "access_token",
+        httponly=True,
+        samesite="lax",
+        secure=settings.secure_cookies,
+    )

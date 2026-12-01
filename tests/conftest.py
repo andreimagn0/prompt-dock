@@ -14,14 +14,20 @@ from app.main import app
 
 
 @pytest.fixture
-def client(tmp_path):
-    """Test client that uses a fresh, empty database for each test."""
+def sessions(tmp_path):
+    """Session factory for a fresh, empty database for each test."""
     engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
-    TestSession = sessionmaker(bind=engine)
+    yield sessionmaker(bind=engine)
+    engine.dispose()
+
+
+@pytest.fixture
+def client(sessions):
+    """Test client where each request gets its own session, like the real app."""
 
     def get_test_db():
-        db = TestSession()
+        db = sessions()
         try:
             yield db
         finally:
@@ -30,7 +36,13 @@ def client(tmp_path):
     app.dependency_overrides[get_db] = get_test_db
     yield TestClient(app)
     app.dependency_overrides.clear()
-    engine.dispose()
+
+
+@pytest.fixture
+def db(sessions):
+    """A separate session for checking what the requests stored."""
+    with sessions() as session:
+        yield session
 
 
 @pytest.fixture

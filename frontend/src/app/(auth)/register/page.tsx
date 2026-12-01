@@ -6,6 +6,7 @@ import { getErrorMessage } from "@/api/api"
 import { useAuth } from "@/context/AuthContext"
 import { useRouter } from "next/navigation"
 import { register } from "@/api/auth"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -79,8 +80,11 @@ export default function RegisterPage() {
                     <Input
                         id="password"
                         type="password"
-                        placeholder="password"
-                        required value={password}
+                        placeholder={`password (at least ${PASSWORD_MIN_LENGTH} characters)`}
+                        autoComplete="new-password"
+                        required minLength={PASSWORD_MIN_LENGTH}
+                        maxLength={PASSWORD_MAX_LENGTH}
+                        value={password}
                         onChange={(e) => setPassword(e.target.value)}
                     />
 

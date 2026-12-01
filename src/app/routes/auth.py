@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.auth import create_access_token, verify_password
+from app.core.auth import clear_login_cookie, create_access_token, verify_password
 from app.core.settings import settings
 from app.repository import user as user_repo
 
@@ -53,10 +53,4 @@ def login(
 
 @router.post("/auth/logout", status_code=204)
 def logout(response: Response) -> None:
-    # Match the attributes used when setting the cookie so browsers clear it.
-    response.delete_cookie(
-        "access_token",
-        httponly=True,
-        samesite="lax",
-        secure=settings.secure_cookies,
-    )
+    clear_login_cookie(response)
