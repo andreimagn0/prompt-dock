@@ -13,6 +13,7 @@ import { getCategories, type Category } from "@/api/categories"
 import { cn } from "@/lib/utils"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { Button } from "@/components/ui/button"
+import { LogoutButton } from "@/components/layout/LogoutButton"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SkillCard } from "@/components/skills/SkillCard"
@@ -27,14 +28,10 @@ import {
 type Tab = "profile" | "settings"
 
 export default function ProfilePage() {
-    const { user, logout } = useAuth()
+    const { user } = useAuth()
     const [tab, setTab] = useState<Tab>("profile")
 
     if (!user) return null
-
-    function handleSignOut() {
-        logout()
-    }
 
     const menuClass = (active: boolean) =>
         cn("justify-start text-xl font-bold md:text-2xl", active && "text-muted-foreground")
@@ -77,9 +74,9 @@ export default function ProfilePage() {
                         Settings
                     </Button>
 
-                    <Button variant="ghost" className={menuClass(false)} onClick={handleSignOut}>
+                    <LogoutButton variant="ghost" className={menuClass(false)}>
                         Sign out
-                    </Button>
+                    </LogoutButton>
                 </nav>
 
                 {/* Content */}

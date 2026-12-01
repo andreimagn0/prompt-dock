@@ -51,6 +51,7 @@ test("user can log out", async ({ page }) => {
     await expect(page).toHaveURL("/")
 
     await page.getByRole("button", { name: "Logout" }).click()
+    await page.getByRole("button", { name: "Log out"}).click()
 
     await expect(page.getByRole("link", { name: "Log in" })).toBeVisible()
 })
