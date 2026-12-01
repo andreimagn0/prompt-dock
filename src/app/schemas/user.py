@@ -1,23 +1,33 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+# one rule for every password a user chooses (register and password change).
+# Login and current_password are not checked, so older accounts can still sign in.
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
+Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)]
 
 # create new user
 # prevent username from contaiing @
 class UserRegister(BaseModel):
     username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
     email: EmailStr
-    password: str
+    password: Password
 
 # login existing user
 class UserLogin(BaseModel):
     identifier: str # This can be either username or email
     password: str
 
-# update user details
+# update user details; current_password is always required, new_password is optional
+# id, password_hash, created_at, and other unknown fields are ignored.
 class UserUpdate(BaseModel):
     current_password: str
     username: str | None = Field(default=None, min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
     email: EmailStr | None = None
+    new_password: Password | None = None
 
 # what others see of a user's profile
 class UserPublic(BaseModel):

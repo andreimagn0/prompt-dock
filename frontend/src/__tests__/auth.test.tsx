@@ -234,6 +234,15 @@ describe("RegisterPage", () => {
         expect(login).not.toHaveBeenCalled()
     })
 
+    it("requires a password of 8 to 128 characters, like the backend", () => {
+        renderWithAuth(<RegisterPage />)
+
+        const password = screen.getByLabelText<HTMLInputElement>("Password")
+        expect(password.minLength).toBe(8)
+        expect(password.maxLength).toBe(128)
+        expect(password.required).toBe(true)
+    })
+
     it("shows the backend error when registration fails", async () => {
         jest.mocked(register).mockRejectedValue(apiError("Username already taken"))
         renderWithAuth(<RegisterPage />)

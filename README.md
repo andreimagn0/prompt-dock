@@ -305,6 +305,13 @@ On the frontend, the community features live on each skill's page. Users can rat
 - `PUT /community/skills/{skill_id}/rating` with `{"value": 1-5}` creates the user's rating or replaces it. Each user has one rating per skill, enforced by a database constraint. The value must be a whole number from 1 to 5. `average_rating` on the skill reflects the change straight away.
 - Both endpoints need a login (`401`). A missing skill, or someone else's private skill, returns `404`, the same as `GET /skills/{id}`.
 
+### Account settings
+
+- `PUT /users/me` changes the logged-in user's `username`, `email`, and/or password. Every request needs `current_password` (`401` if wrong). Send `new_password` to change the password; it is hashed before it is stored. The profile page's Settings tab has New password and Confirm new password fields; leaving them blank keeps the current password. Fields not sent are left alone, and `id`, `password_hash`, `created_at`, and other unknown fields are ignored. A username or email that belongs to someone else returns `409`. The response is the usual user object (`id`, `username`, `email`, `created_at`) and never includes a password or hash.
+- Passwords chosen at registration or as a new password must be 8 to 128 characters (`422` otherwise). The frontend forms check the same limits. Logging in and `current_password` are not length-checked, so accounts created before this rule can still sign in.
+- Changing the password does not log out existing sessions. Tokens issued before the change keep working until they expire.
+- `DELETE /users/me` deletes the logged-in user in one transaction and clears the login cookie. Their skills, comments, ratings, saved skills, versions, and fork records go with it, along with other users' comments, ratings, saves, and fork records on their skills. Copies other users forked from their skills are kept, with `parent_skill_id` set to `null`. If the database fails partway, nothing is deleted and the API returns `500` with a generic message.
+
 ## Project Structure
 
 The backend lives in `src/app/`:
@@ -424,6 +431,7 @@ Security settings:
 - **Trusted hosts:** the API only answers to the hosts in `ALLOWED_HOSTS`.
 - **Security headers:** the API, the Next.js app, and Caddy send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Permissions-Policy` that turns off camera, microphone, geolocation, payment, and USB access. There is no `Content-Security-Policy` yet, because Next.js needs nonces for its inline scripts.
 - **Cookies:** the login cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` behind HTTPS.
+- **Validation errors:** `422` responses keep FastAPI's `{"detail": [...]}` format but leave out each error's `input`, which would otherwise repeat the submitted value, or the whole request body for a missing field, including passwords.
 - **Logs:** request logs include the method, path, status code, and processing time only. Query strings, headers, cookies, bodies, passwords, and JWTs are not logged.
 
 ### Dependency audit

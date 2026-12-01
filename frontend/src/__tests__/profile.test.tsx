@@ -84,6 +84,52 @@ describe("ProfilePage settings", () => {
         expect(screen.getByLabelText<HTMLInputElement>("Current password").value).toBe("")
     })
 
+    it("sends a new password when one is entered and clears the password fields", async () => {
+        jest.mocked(updateMe).mockResolvedValue(alice)
+        await openSettings()
+
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profile updated"))
+        expect(updateMe).toHaveBeenCalledWith({
+            current_password: "password123",
+            username: "alice",
+            email: "alice@example.com",
+            new_password: "brand-new-pass",
+        })
+        for (const label of ["New password", "Confirm new password", "Current password"]) {
+            expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe("")
+        }
+    })
+
+    it("stops when the new passwords do not match", async () => {
+        await openSettings()
+
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "different-pass" } })
+        fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+        expect((await screen.findByRole("alert")).textContent).toBe("New passwords do not match")
+        expect(updateMe).not.toHaveBeenCalled()
+    })
+
+    it("limits the new password to 8 to 128 characters, like the backend", async () => {
+        await openSettings()
+
+        const newPassword = screen.getByLabelText<HTMLInputElement>("New password")
+        expect(newPassword.minLength).toBe(8)
+        expect(newPassword.maxLength).toBe(128)
+        expect(newPassword.required).toBe(false)
+        expect(screen.getByLabelText<HTMLInputElement>("Confirm new password").required).toBe(false)
+
+        fireEvent.change(newPassword, { target: { value: "brand-new-pass" } })
+        expect(screen.getByLabelText<HTMLInputElement>("Confirm new password").required).toBe(true)
+    })
+
     it("shows the backend error when the update fails", async () => {
         jest.mocked(updateMe).mockRejectedValue(apiError("Incorrect password", 401))
         await openSettings()

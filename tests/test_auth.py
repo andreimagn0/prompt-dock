@@ -31,6 +31,31 @@ def test_register_invalid_data(client):
     assert bad_username.status_code == 422
 
 
+def test_register_password_length(client):
+    too_short = client.post(f"{API}/register", json={**NEW_USER, "password": "short12"})
+    too_long = client.post(f"{API}/register", json={**NEW_USER, "password": "x" * 129})
+    shortest = client.post(f"{API}/register", json={**NEW_USER, "password": "exactly8"})
+
+    assert too_short.status_code == 422
+    assert too_short.json()["detail"][0]["loc"] == ["body", "password"]
+    assert too_long.status_code == 422
+    assert shortest.status_code == 201
+
+
+def test_validation_errors_do_not_echo_passwords(client):
+    missing_username = client.post(f"{API}/register", json={"email": "a@example.com", "password": "leak-check-123"})
+    short_password = client.post(f"{API}/register", json={**NEW_USER, "password": "leak123"})
+    missing_identifier = client.post(f"{API}/login", json={"password": "leak-check-456"})
+
+    for response in (missing_username, short_password, missing_identifier):
+        assert response.status_code == 422
+        assert "input" not in response.json()["detail"][0]
+        assert response.json()["detail"][0]["msg"]
+    assert "leak-check-123" not in missing_username.text
+    assert "leak123" not in short_password.text
+    assert "leak-check-456" not in missing_identifier.text
+
+
 def test_login_with_username_or_email(client):
     client.post(f"{API}/register", json=NEW_USER)
 
