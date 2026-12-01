@@ -2,13 +2,68 @@
 
 Prompt Dock is a website where users can create, discover, save, rate, and share AI prompts and skills.
 
-The backend uses FastAPI, SQLAlchemy, SQLite, Pydantic, JWT authentication, password hashing, and pytest.
+The backend uses FastAPI, SQLAlchemy, PostgreSQL, Pydantic, JWT authentication, password hashing, and pytest.
 
 The frontend uses Next.js (App Router), React, TypeScript, Axios, Tailwind CSS, ShadCN UI, Jest, and React Testing Library.
 
-## Setup
+## Run with Docker
 
-You will need Python 3.12 or newer, `uv`, and Node.js with `npm`.
+This is the quickest way to run the whole app. You only need Docker with Docker Compose.
+
+1. Clone the repository and enter the project folder:
+
+   ```bash
+   git clone https://github.com/andreimagn0/prompt-dock.git
+   cd prompt-dock
+   ```
+
+2. Create your environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Replace the placeholder `SECRET_KEY` with a long random secret. The `POSTGRES_*` values are local development credentials. Change them if you like, but keep the password free of `@`, `:`, and `/`. Do not commit `.env` to GitHub.
+
+3. Build and start PostgreSQL, the API, and the frontend:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   PostgreSQL starts first. The API waits until the database is healthy, adds the sample data, and then starts. The frontend starts once the API is up.
+
+4. Open the app:
+
+   - Frontend: `http://localhost:3000`
+   - API docs (FastAPI): `http://localhost:8000/docs`
+   - PostgreSQL: `localhost:5432` (user, password, and database name from `.env`)
+
+To stop the services, press Ctrl+C, or run this from another terminal:
+
+```bash
+docker compose down
+```
+
+Your data is kept in the `postgres-data` volume, so it is still there the next time you run `docker compose up`.
+
+To reset the database, remove the volume as well:
+
+```bash
+docker compose down -v
+```
+
+The next `docker compose up` creates an empty database and adds the sample data again.
+
+How the services connect:
+
+- The API reaches PostgreSQL at the Docker hostname `db`. Compose builds this URL from the `POSTGRES_*` values in `.env`: `postgresql+psycopg://promptdock:promptdock@db:5432/promptdock`. It overrides the `DATABASE_URL` in `.env`, which is only for running the API outside Docker.
+- The frontend runs in your browser, so it calls the API at `http://localhost:8000/api/v1` (`NEXT_PUBLIC_API_URL`). The value is built into the frontend, so run `docker compose up --build` after changing it.
+- If port 5432 is already in use on your machine, set `POSTGRES_PORT` in `.env` to another port such as `5433`. This only changes the port on your machine. The API still uses `db:5432`.
+
+## Setup without Docker
+
+You will need Python 3.12 or newer, `uv`, Node.js with `npm`, and a running PostgreSQL server.
 
 Clone the repository and enter the project folder:
 
@@ -32,6 +87,12 @@ cp .env.example .env
 Open `.env` and replace the placeholder `SECRET_KEY` with a secure secret. Do not commit `.env` to GitHub.
 
 Make sure `ALLOWED_ORIGINS` in `.env` includes `http://localhost:3000`. Otherwise the browser blocks requests from the frontend.
+
+The API connects to PostgreSQL using `DATABASE_URL` in `.env`. The easiest way to get a matching database is to start only the database container:
+
+```bash
+docker compose up -d db
+```
 
 ## Run the Backend
 
@@ -98,24 +159,6 @@ http://localhost:3000
 ```
 
 The backend needs to be running at the same time.
-
-## Run with Docker
-
-If you have Docker installed, you can run the whole app with one command instead of the steps above.
-
-Create `.env` first (see Setup), then run:
-
-```bash
-docker compose up --build
-```
-
-The frontend runs at `http://localhost:3000` and the backend at `http://localhost:8000`. Sample data is added automatically.
-
-To stop it, press Ctrl+C. To reset the database, run:
-
-```bash
-docker compose down -v
-```
 
 ## Run the Tests
 
@@ -222,13 +265,15 @@ To add a page, create a folder in `app/` with a `page.tsx` inside it. Pages that
 
 ## Database
 
-The project uses SQLite by default. The database URL is:
+The project uses PostgreSQL. Outside Docker, the default database URL is:
 
 ```text
-sqlite:///./prompt_dock.db
+postgresql+psycopg://promptdock:promptdock@localhost:5432/promptdock
 ```
 
-The database tables are created when the application starts.
+Inside Docker Compose, the API uses the hostname `db` instead of `localhost`.
+
+The database tables are created when the application starts. The automated tests use a temporary SQLite database, so they do not need PostgreSQL running.
 
 ## Authentication and Security
 
