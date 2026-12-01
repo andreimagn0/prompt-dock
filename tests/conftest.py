@@ -1,3 +1,9 @@
+import os
+
+# TestClient sends "Host: testserver". Settings are read when app.main is
+# imported, so the trusted host list must be set before that import.
+os.environ["ALLOWED_HOSTS"] = "testserver,localhost,127.0.0.1"
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
