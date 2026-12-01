@@ -69,6 +69,12 @@ class CommunityService:
         self._require_visible_skill(skill_id, user_id)
         return self.repo.upsert_rating(skill_id, user_id, data.value)
 
+    def get_my_rating(self, skill_id: int, user_id: int):
+        """The user's own rating for a skill, or None if they haven't rated it."""
+
+        self._require_visible_skill(skill_id, user_id)
+        return self.repo.get_rating(skill_id, user_id)
+
     def save_skill(self, skill_id: int, user_id: int):
         self._require_visible_skill(skill_id, user_id)
 

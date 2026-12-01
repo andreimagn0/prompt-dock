@@ -6,10 +6,11 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
 import { getErrorMessage } from "@/api/api"
-import { createSkill, getSkill, type Skill } from "@/api/skills"
+import { getSkill, type Skill } from "@/api/skills"
 import {
   createFork,
   createVersion,
+  getMyRating,
   getSavedSkills,
   getVersions,
   rateSkill,
@@ -83,6 +84,24 @@ export function SkillCommunity({ skill }: Props) {
       })
       .catch(() => {
         if (active) setSaveMessage("Unable to check saved status.")
+      })
+
+    return () => {
+      active = false
+    }
+  }, [user, skill.id])
+
+  useEffect(() => {
+    if (!user) return
+
+    let active = true
+
+    getMyRating(skill.id)
+      .then((data) => {
+        if (active && data) setRating(data.value)
+      })
+      .catch(() => {
+        if (active) setRatingMessage("Unable to load your rating.")
       })
 
     return () => {
@@ -168,21 +187,12 @@ export function SkillCommunity({ skill }: Props) {
     setForkMessage("")
 
     try {
-      const copy = await createSkill({
-        title: `${skill.title.slice(0, 93)} (Fork)`,
-        description: skill.description,
-        content: skill.content,
-        category_id: skill.category_id,
-        is_public: skill.is_public,
-      })
-
-      await createFork({
-        original_skill_id: skill.id,
-        forked_skill_id: copy.id,
-      })
+      // the server copies the skill and records the fork in one transaction,
+      // so a failure never leaves a half-made copy behind
+      const fork = await createFork({ original_skill_id: skill.id })
 
       setForkMessage("Fork created successfully.")
-      router.push(`/skills/${copy.id}`)
+      router.push(`/skills/${fork.forked_skill_id}`)
     } catch (error) {
       setForkMessage(getErrorMessage(error))
     } finally {

@@ -903,3 +903,116 @@ def test_database_rejects_duplicate_rating(session: Session) -> None:
     session.add(Rating(skill_id=skill.id, user_id=owner.id, value=3))
     with pytest.raises(IntegrityError):
         session.commit()
+
+
+# reading back the user's own rating
+
+
+def get_my_rating(client: TestClient, user: User | None, skill_id: int):
+    headers = auth(user) if user else {}
+    return client.get(f"/community/skills/{skill_id}/rating", headers=headers)
+
+
+def test_my_rating_is_null_before_rating(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session)
+    skill = make_skill(session, owner, make_category(session))
+
+    response = get_my_rating(client, owner, skill.id)
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_my_rating_returns_the_latest_value(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session, "andrei")
+    other = make_user(session, "fadi")
+    skill = make_skill(session, owner, make_category(session))
+    rate(client, other, skill.id, 2)
+    rated = rate(client, other, skill.id, 4)
+
+    response = get_my_rating(client, other, skill.id)
+
+    assert response.status_code == 200
+    assert response.json() == rated.json()
+    assert response.json()["value"] == 4
+
+
+def test_my_rating_only_returns_the_current_users_rating(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session, "andrei")
+    other = make_user(session, "fadi")
+    skill = make_skill(session, owner, make_category(session))
+    rate(client, other, skill.id, 5)
+
+    assert get_my_rating(client, owner, skill.id).json() is None
+    assert get_my_rating(client, other, skill.id).json()["user_id"] == other.id
+
+
+def test_my_rating_requires_login(client: TestClient, session: Session) -> None:
+    owner = make_user(session)
+    skill = make_skill(session, owner, make_category(session))
+
+    assert get_my_rating(client, None, skill.id).status_code == 401
+
+
+def test_my_rating_missing_skill_is_not_found(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+
+    assert get_my_rating(client, user, 999).status_code == 404
+
+
+def test_my_rating_on_another_users_private_skill_is_not_found(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session, "andrei")
+    other = make_user(session, "fadi")
+    skill = make_skill(session, owner, make_category(session), is_public=False)
+
+    assert get_my_rating(client, other, skill.id).status_code == 404
+
+
+def test_my_rating_persists_across_sessions(tmp_path) -> None:
+    """A rating saved in one request is read back by a later, separate one."""
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'persist.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    Sessions = sessionmaker(bind=engine)
+
+    with Sessions() as setup:
+        owner = make_user(setup, "andrei")
+        rater = make_user(setup, "fadi")
+        skill_id = make_skill(setup, owner, make_category(setup)).id
+        headers = auth(rater)
+
+    def fresh_session():
+        db = Sessions()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app = FastAPI()
+    app.include_router(api_router)
+    app.dependency_overrides[get_db] = fresh_session
+    client = TestClient(app)
+
+    client.put(
+        f"/community/skills/{skill_id}/rating",
+        json={"value": 3},
+        headers=headers,
+    )
+    response = client.get(f"/community/skills/{skill_id}/rating", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["value"] == 3
+    engine.dispose()

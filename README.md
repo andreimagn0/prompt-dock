@@ -234,6 +234,12 @@ uv run pytest
 
 The tests cover authentication, users, categories, skills, community features, database behavior, repositories, schemas, and settings.
 
+Most tests use a temporary SQLite database. `tests/test_postgres.py` checks foreign-key and deletion behavior against PostgreSQL and is skipped unless `TEST_DATABASE_URL` is set. Each test creates its own schema and drops it afterwards, but point it at a separate test database, not your development one:
+
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/promptdock_test uv run pytest tests/test_postgres.py
+```
+
 Run the frontend tests from the `frontend/` folder with:
 
 ```bash
@@ -275,6 +281,7 @@ On the frontend, the community features live on each skill's page. Users can rat
 
 - `POST /community/forks` with `{"original_skill_id": 1}` copies the skill for the logged-in user and records the fork in one transaction. The copy gets the original's description, content, category, and visibility, the title plus ` (Fork)`, and `parent_skill_id` set to the original. Ratings, comments, saves, versions, and ownership are not copied. Users may fork their own skills and may fork the same skill more than once.
 - Sending `forked_skill_id` as well links a skill the user already owns as a fork instead of creating a copy. A skill can only be a fork once (`409`).
+- `GET /community/skills/{skill_id}/rating` returns the logged-in user's own rating for the skill, or `null` if they haven't rated it.
 - `PUT /community/skills/{skill_id}/rating` with `{"value": 1-5}` creates the user's rating or replaces it. Each user has one rating per skill, enforced by a database constraint. The value must be a whole number from 1 to 5. `average_rating` on the skill reflects the change straight away.
 - Both endpoints need a login (`401`). A missing skill, or someone else's private skill, returns `404`, the same as `GET /skills/{id}`.
 
@@ -346,7 +353,43 @@ postgresql+psycopg://promptdock:promptdock@localhost:5432/promptdock
 
 Inside Docker Compose, the API uses the hostname `db` instead of `localhost`.
 
-The database tables are created when the application starts. The automated tests use a temporary SQLite database, so they do not need PostgreSQL running.
+The database tables are created when the application starts. Most automated tests use a temporary SQLite database, so they do not need PostgreSQL running. See [Run the Tests](#run-the-tests) for the PostgreSQL tests.
+
+### Existing databases
+
+Tables are created with SQLAlchemy's `create_all()`, which only creates tables that are missing. It never changes a table that already exists, so a model change does not reach a database created before that change. That includes the `postgres-data` Docker volume.
+
+The fork and rating update (#83) changed the `forks` table: its foreign keys now use `ON DELETE CASCADE`, and a check stops a skill from being recorded as a fork of itself. A database created before that keeps the old table. The app still behaves correctly because SQLAlchemy cascades the deletes itself, but the database won't enforce the new rules. Update it in one of two ways.
+
+**Keep your data: run this SQL once.** For example, with Docker: `docker compose exec -T db psql -U promptdock -d promptdock < upgrade.sql`.
+
+```sql
+BEGIN;
+ALTER TABLE forks
+    DROP CONSTRAINT forks_original_skill_id_fkey,
+    DROP CONSTRAINT forks_forked_skill_id_fkey,
+    DROP CONSTRAINT forks_user_id_fkey,
+    ADD CONSTRAINT forks_original_skill_id_fkey
+        FOREIGN KEY (original_skill_id) REFERENCES skills (id) ON DELETE CASCADE,
+    ADD CONSTRAINT forks_forked_skill_id_fkey
+        FOREIGN KEY (forked_skill_id) REFERENCES skills (id) ON DELETE CASCADE,
+    ADD CONSTRAINT forks_user_id_fkey
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    ADD CONSTRAINT ck_fork_not_self
+        CHECK (original_skill_id <> forked_skill_id);
+COMMIT;
+```
+
+If a fork row already points at its own skill, the check fails and nothing changes. Delete that row and run the SQL again.
+
+**Start over: recreate the development volume.**
+
+```bash
+docker compose down -v
+docker compose up --build -d
+```
+
+> **Warning:** `-v` deletes the `postgres-data` volume, which holds every user, skill, comment, rating, and fork in your local database. It also deletes the `caddy-data` volume, so Caddy makes a new local certificate and you need to trust it again. Only do this on a development machine whose data you don't need.
 
 ## Authentication and Security
 

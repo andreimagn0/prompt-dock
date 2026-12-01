@@ -6,10 +6,13 @@ import { getMe } from "@/api/auth"
 import { getSkill, type Skill } from "@/api/skills"
 import { getUser } from "@/api/users"
 import { getCategories } from "@/api/categories"
+import { createFork, getMyRating } from "@/api/community"
 import { SkillDetail } from "@/components/skills/SkillDetail"
 
+const mockPush = jest.fn()
+
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   usePathname: () => "/",
 }))
 
@@ -23,6 +26,7 @@ jest.mock("@/api/community", () => ({
   saveSkill: jest.fn(),
   unsaveSkill: jest.fn(),
   rateSkill: jest.fn(),
+  getMyRating: jest.fn().mockResolvedValue(null),
   getVersions: jest.fn().mockResolvedValue([]),
   createVersion: jest.fn(),
   createFork: jest.fn(),
@@ -182,6 +186,62 @@ describe("SkillDetail", () => {
         })
       ).toBeTruthy()
     }
+  })
+
+  it("shows the logged-in user's existing rating", async () => {
+    jest.mocked(getMe).mockResolvedValue({
+      id: 2,
+      username: "bob",
+      email: "bob@example.com",
+      created_at: "2026-01-01",
+    })
+    jest.mocked(getMyRating).mockResolvedValueOnce({
+      id: 1,
+      skill_id: 7,
+      user_id: 2,
+      value: 4,
+      created_at: "2026-03-01T00:00:00Z",
+      updated_at: "2026-03-01T00:00:00Z",
+    })
+
+    renderDetail()
+
+    expect(
+      await screen.findByRole("button", { name: "4 stars", pressed: true })
+    ).toBeTruthy()
+    expect(getMyRating).toHaveBeenCalledWith(7)
+  })
+
+  it("forks in one request and opens the new copy", async () => {
+    jest.mocked(getMe).mockResolvedValue({
+      id: 2,
+      username: "bob",
+      email: "bob@example.com",
+      created_at: "2026-01-01",
+    })
+    jest.mocked(createFork).mockResolvedValueOnce({
+      id: 5,
+      original_skill_id: 7,
+      forked_skill_id: 42,
+      user_id: 2,
+      created_at: "2026-03-01T00:00:00Z",
+    })
+
+    renderDetail()
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Fork this skill" })
+    )
+
+    expect(await screen.findByText("Fork created successfully.")).toBeTruthy()
+    expect(createFork).toHaveBeenCalledWith({ original_skill_id: 7 })
+    expect(mockPush).toHaveBeenCalledWith("/skills/42")
+  })
+
+  it("does not ask for a rating when logged out", async () => {
+    renderDetail()
+
+    await screen.findByText("Log in to rate this skill.")
+    expect(getMyRating).not.toHaveBeenCalled()
   })
 
   it("shows not found for a missing skill", async () => {
