@@ -1,5 +1,9 @@
 .venv
 .env
+.env.*
+*.pem
+*.key
+*.crt
 prompt_dock.db
 frontend
 __pycache__
