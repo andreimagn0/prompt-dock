@@ -271,6 +271,13 @@ API endpoints use the `/api/v1` prefix.
 
 On the frontend, the community features live on each skill's page. Users can rate a skill, comment on it, save it, fork their own copy, and, if they own it, save a snapshot of the current version. Saved skills also show up on the profile page.
 
+### Forks and ratings
+
+- `POST /community/forks` with `{"original_skill_id": 1}` copies the skill for the logged-in user and records the fork in one transaction. The copy gets the original's description, content, category, and visibility, the title plus ` (Fork)`, and `parent_skill_id` set to the original. Ratings, comments, saves, versions, and ownership are not copied. Users may fork their own skills and may fork the same skill more than once.
+- Sending `forked_skill_id` as well links a skill the user already owns as a fork instead of creating a copy. A skill can only be a fork once (`409`).
+- `PUT /community/skills/{skill_id}/rating` with `{"value": 1-5}` creates the user's rating or replaces it. Each user has one rating per skill, enforced by a database constraint. The value must be a whole number from 1 to 5. `average_rating` on the skill reflects the change straight away.
+- Both endpoints need a login (`401`). A missing skill, or someone else's private skill, returns `404`, the same as `GET /skills/{id}`.
+
 ## Project Structure
 
 The backend lives in `src/app/`:

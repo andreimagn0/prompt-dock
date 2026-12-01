@@ -146,6 +146,6 @@ def create_fork(
 ):
     return CommunityService(db).create_fork(
         data.original_skill_id,
-        data.forked_skill_id,
         current_user.id,
+        data.forked_skill_id,
     )
