@@ -23,7 +23,11 @@ class Settings(BaseSettings):
 
     app_name: str = "Prompt-Dock API"
     environment: str = "development"
-    database_url: str = "sqlite:///./prompt_dock.db"
+    # Local development credentials only; set DATABASE_URL for any shared or
+    # deployed environment.
+    database_url: str = (
+        "postgresql+psycopg://promptdock:promptdock@localhost:5432/promptdock"
+    )
     # HS256 needs at least 32 bytes; set a long random SECRET_KEY outside development
     secret_key: str = "dev-only-change-me-not-for-production-use"
     algorithm: str = "HS256"

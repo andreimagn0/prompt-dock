@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from time import perf_counter
 
 from fastapi import FastAPI, Request
@@ -14,11 +16,23 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("app.request")
 
 
-Base.metadata.create_all(bind=engine)
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Create missing tables when the server starts.
+
+    This runs at startup rather than on import so that importing the app
+    (for example during test collection) does not need a live database.
+    Connection errors still propagate and stop the server from starting.
+    """
+
+    Base.metadata.create_all(bind=engine)
+    yield
+
 
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 
