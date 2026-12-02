@@ -3,7 +3,11 @@
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.core.dependencies import DbSession, get_current_user
+from app.core.dependencies import (
+    DbSession,
+    get_current_user,
+    get_optional_user,
+)
 from app.models.user import User
 from app.schemas.community import (
     CommentCreate,
@@ -11,6 +15,7 @@ from app.schemas.community import (
     CommentUpdate,
     ForkCreate,
     ForkResponse,
+    ForkedSkillResponse,
     RatingCreate,
     RatingResponse,
     SavedSkillResponse,
@@ -149,14 +154,19 @@ def create_version(
 
 @router.get(
     "/skills/{skill_id}/forks",
-    response_model=list[ForkResponse],
+    response_model=list[ForkedSkillResponse],
 )
 def list_forks(
     skill_id: int,
     db: DbSession,
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_user),
 ):
-    return CommunityService(db).list_forks(skill_id, current_user.id)
+    user_id = current_user.id if current_user else None
+
+    return CommunityService(db).list_forks(
+        skill_id,
+        user_id,
+    )
 
 
 @router.post(

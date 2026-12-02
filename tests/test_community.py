@@ -1037,17 +1037,20 @@ def test_list_forks_for_skill(client: TestClient, session: Session) -> None:
     )
     assert create_response.status_code == 201
 
-    # Retrieve the forks of the original skill.
+    # Visitors can retrieve public forks without logging in.
     response = client.get(
         f"/community/skills/{original.id}/forks",
-        headers=auth(original_owner),
     )
 
     assert response.status_code == 200
     assert len(response.json()) == 1
-    assert response.json()[0]["original_skill_id"] == original.id
-    assert response.json()[0]["forked_skill_id"] == forked.id
-    assert response.json()[0]["user_id"] == fork_owner.id
+
+    fork_data = response.json()[0]
+
+    assert fork_data["id"] == forked.id
+    assert fork_data["title"] == forked.title
+    assert fork_data["author"]["id"] == fork_owner.id
+    assert fork_data["author"]["username"] == fork_owner.username
 
 
 def test_list_forks_returns_empty_list(
@@ -1078,7 +1081,7 @@ def test_list_forks_for_missing_skill_returns_404(
     assert response.status_code == 404
 
 
-def test_list_forks_requires_login(
+def test_list_forks_allows_unauthenticated_access(
     client: TestClient, session: Session
 ) -> None:
     user = make_user(session)
@@ -1086,4 +1089,5 @@ def test_list_forks_requires_login(
 
     response = client.get(f"/community/skills/{skill.id}/forks")
 
-    assert response.status_code == 401
+    assert response.status_code == 200
+    assert response.json() == []

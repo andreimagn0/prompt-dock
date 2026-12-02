@@ -135,23 +135,24 @@ class CommunityService:
                 detail="Could not create version. Check whether that version number already exists.",
             )
 
-    def list_forks(self, original_skill_id: int, user_id: int):
-        original = self._require_skill(original_skill_id)
+    def list_forks(
+        self,
+        original_skill_id: int,
+        user_id: int | None = None,
+    ):
+        """List forks that the requesting user is allowed to see."""
 
-        if not original.is_public and original.user_id != user_id:
-            raise HTTPException(
-                status_code=404,
-                detail="Skill not found.",
-            )
+        self._require_visible_skill(original_skill_id, user_id)
 
         forks = self.repo.list_forks(original_skill_id)
 
-        # Do not expose forks of private skills owned by other users.
+        # Public forks are visible to everyone.
+        # Private forks are visible only to their owner.
         return [
             fork
             for fork in forks
-            if fork.forked_skill.is_public
-            or fork.forked_skill.user_id == user_id
+            if fork.is_public
+            or (user_id is not None and fork.user_id == user_id)
         ]
 
     def create_fork(
@@ -218,7 +219,11 @@ class CommunityService:
             )
         return skill
 
-    def _require_visible_skill(self, skill_id: int, user_id: int):
+    def _require_visible_skill(
+        self,
+        skill_id: int,
+        user_id: int | None,
+    ):
         """Load a skill the user may see.
 
         Other people's private skills are treated as missing, like
@@ -226,8 +231,16 @@ class CommunityService:
         """
 
         skill = self.repo.get_skill(skill_id)
-        if not skill or (not skill.is_public and skill.user_id != user_id):
-            raise HTTPException(status_code=404, detail="Skill not found.")
+
+        if not skill or (
+            not skill.is_public
+            and (user_id is None or skill.user_id != user_id)
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Skill not found.",
+            )
+
         return skill
 
     def _require_comment(self, comment_id: int):

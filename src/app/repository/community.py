@@ -3,7 +3,7 @@
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.comment import Comment
 from app.models.fork import Fork
@@ -60,10 +60,13 @@ class CommunityRepository:
         return list(self.db.scalars(statement).all())
 
     def list_forks(self, original_skill_id: int):
+        """Return skills forked from the given original skill."""
+
         statement = (
-            select(Fork)
-            .where(Fork.original_skill_id == original_skill_id)
-            .order_by(Fork.created_at.desc())
+            select(Skill)
+            .options(selectinload(Skill.user))
+            .where(Skill.parent_skill_id == original_skill_id)
+            .order_by(Skill.created_at.desc())
         )
         return list(self.db.scalars(statement).all())
 
