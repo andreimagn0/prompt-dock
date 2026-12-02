@@ -1,3 +1,4 @@
+
 from collections.abc import Generator
 
 import pytest
@@ -10,6 +11,10 @@ from app.api.v1.routes import api_router
 from app.core.auth import create_access_token
 from app.core.database import Base, get_db
 from app.models import Category, Skill, User
+from app.models.comment import Comment
+from app.models.fork import Fork
+from app.models.rating import Rating
+from app.models.saved_skill import SavedSkill
 
 
 @pytest.fixture
@@ -155,6 +160,68 @@ def test_rate_skill(client: TestClient, session: Session) -> None:
     assert response.json()["value"] == 5
 
 
+def test_get_my_rating(client: TestClient, session: Session) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    client.put(
+        f"/community/skills/{skill.id}/rating",
+        json={"value": 4},
+        headers=auth(user),
+    )
+
+    response = client.get(
+        f"/community/skills/{skill.id}/rating/me",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["value"] == 4
+    assert response.json()["user_id"] == user.id
+    assert response.json()["skill_id"] == skill.id
+
+
+def test_get_my_rating_when_not_rated(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.get(
+        f"/community/skills/{skill.id}/rating/me",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_get_my_rating_requires_login(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.get(
+        f"/community/skills/{skill.id}/rating/me"
+    )
+
+    assert response.status_code == 401
+
+
+def test_get_my_rating_for_missing_skill_returns_404(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+
+    response = client.get(
+        "/community/skills/999/rating/me",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 404
+
+
 def test_rating_out_of_range_is_rejected(
     client: TestClient, session: Session
 ) -> None:
@@ -190,12 +257,15 @@ def test_save_and_unsave_skill(client: TestClient, session: Session) -> None:
     )
     assert unsaved.status_code == 204
 
+
 def test_cannot_save_another_users_private_skill(
-        client: TestClient, session: Session
-) -> None: 
+    client: TestClient, session: Session
+) -> None:
     owner = make_user(session)
     other = make_user(session, "bob")
-    skill = make_skill(session, owner, make_category(session), is_public=False)
+    skill = make_skill(
+        session, owner, make_category(session), is_public=False
+    )
 
     response = client.post(
         f"/community/skills/{skill.id}/save", headers=auth(other)
@@ -203,12 +273,14 @@ def test_cannot_save_another_users_private_skill(
 
     assert response.status_code == 404
 
+
 def test_saved_skill_hidden_after_it_becomes_private(
     client: TestClient, session: Session
-) -> None: 
+) -> None:
     owner = make_user(session)
     other = make_user(session, "bob")
     skill = make_skill(session, owner, make_category(session))
+
     client.post(
         f"/community/skills/{skill.id}/save", headers=auth(other)
     )
@@ -230,10 +302,14 @@ def test_skill_shows_average_rating(
     skill = make_skill(session, owner, make_category(session))
 
     client.put(
-        f"/community/skills/{skill.id}/rating", json={"value": 4}, headers=auth(owner)
+        f"/community/skills/{skill.id}/rating",
+        json={"value": 4},
+        headers=auth(owner),
     )
     client.put(
-        f"/community/skills/{skill.id}/rating", json={"value": 5}, headers=auth(other)
+        f"/community/skills/{skill.id}/rating",
+        json={"value": 5},
+        headers=auth(other),
     )
 
     response = client.get(f"/skills/{skill.id}")
@@ -302,7 +378,6 @@ def test_fork_private_skill_is_forbidden(
 
     assert response.status_code == 403
 
-# deleting an account tests: 
 
 def test_delete_account_with_comments_ratings_and_saves(
     client: TestClient, session: Session
@@ -311,27 +386,43 @@ def test_delete_account_with_comments_ratings_and_saves(
     other = make_user(session, "fadi")
     skill = make_skill(session, owner, make_category(session))
 
-    client.post(
-        f"/community/skills/{skill.id}/comments", 
-        json={"content": "Nice"}, 
-        headers=auth(other)
-    )
+    other_id = other.id
 
-    client.post(
-        f"/community/skills/{skill.id}/ratings", 
-        json={"score": 5}, 
-        headers=auth(other)
+    comment_response = client.post(
+        f"/community/skills/{skill.id}/comments",
+        json={"content": "Nice"},
+        headers=auth(other),
     )
+    assert comment_response.status_code == 201
 
-    client.post(
-        f"/community/skills/{skill.id}/save", 
-        headers=auth(other)
+    rating_response = client.put(
+        f"/community/skills/{skill.id}/rating",
+        json={"value": 5},
+        headers=auth(other),
     )
+    assert rating_response.status_code == 200
+
+    save_response = client.post(
+        f"/community/skills/{skill.id}/save",
+        headers=auth(other),
+    )
+    assert save_response.status_code == 201
 
     response = client.delete("/users/me", headers=auth(other))
 
     assert response.status_code == 200
-    assert client.get(f"/community/skills/{skill.id}/comments").json() == []
+
+    # Verify the deleted user's community activity is removed from the database.
+    assert session.query(Comment).filter_by(user_id=other_id).count() == 0
+    assert session.query(Rating).filter_by(user_id=other_id).count() == 0
+    assert session.query(SavedSkill).filter_by(user_id=other_id).count() == 0
+
+    # The deleted user's comments should no longer appear publicly.
+    comments_response = client.get(
+        f"/community/skills/{skill.id}/comments"
+    )
+    assert comments_response.status_code == 200
+    assert comments_response.json() == []
 
 
 def test_delete_account_whose_skill_was_forked(
@@ -343,12 +434,110 @@ def test_delete_account_whose_skill_was_forked(
     original = make_skill(session, owner, category)
     forked = make_skill(session, other, category)
 
-    client.post(
-        "/community/forks", 
-        json={"original_skill_id": 
-        original.id, "forked_skill_id": 
-        forked.id}, headers=auth(other)
+    original_id = original.id
+    forked_id = forked.id
+
+    fork_response = client.post(
+        "/community/forks",
+        json={
+            "original_skill_id": original_id,
+            "forked_skill_id": forked_id,
+        },
+        headers=auth(other),
+    )
+    assert fork_response.status_code == 201
+
+    # Delete the owner of the original skill.
+    delete_original_owner = client.delete(
+        "/users/me",
+        headers=auth(owner),
+    )
+    assert delete_original_owner.status_code == 200
+
+    # The original skill and fork association should be deleted.
+    assert session.query(Skill).filter_by(id=original_id).count() == 0
+    assert session.query(Fork).filter_by(original_skill_id=original_id).count() == 0
+
+    # The forked skill belongs to the other user, so it should survive.
+    assert session.query(Skill).filter_by(id=forked_id).count() == 1
+
+    # Delete the owner of the fork.
+    delete_fork_owner = client.delete(
+        "/users/me",
+        headers=auth(other),
+    )
+    assert delete_fork_owner.status_code == 200
+
+    # The fork owner's skill should now be deleted as well.
+    assert session.query(Skill).filter_by(id=forked_id).count() == 0
+
+
+def test_list_forks_for_skill(client: TestClient, session: Session) -> None:
+    original_owner = make_user(session, "original_owner")
+    fork_owner = make_user(session, "fork_owner")
+    category = make_category(session)
+
+    original = make_skill(session, original_owner, category)
+    forked = make_skill(session, fork_owner, category)
+
+    # Create the fork relationship.
+    create_response = client.post(
+        "/community/forks",
+        json={
+            "original_skill_id": original.id,
+            "forked_skill_id": forked.id,
+        },
+        headers=auth(fork_owner),
+    )
+    assert create_response.status_code == 201
+
+    # Retrieve the forks of the original skill.
+    response = client.get(
+        f"/community/skills/{original.id}/forks",
+        headers=auth(original_owner),
     )
 
-    assert client.delete("/users/me", headers=auth(owner)).status_code == 200
-    assert client.delete("/users/me", headers=auth(other)).status_code == 200
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["original_skill_id"] == original.id
+    assert response.json()[0]["forked_skill_id"] == forked.id
+    assert response.json()[0]["user_id"] == fork_owner.id
+
+
+def test_list_forks_returns_empty_list(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.get(
+        f"/community/skills/{skill.id}/forks",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_forks_for_missing_skill_returns_404(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+
+    response = client.get(
+        "/community/skills/999/forks",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 404
+
+
+def test_list_forks_requires_login(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.get(f"/community/skills/{skill.id}/forks")
+
+    assert response.status_code == 401

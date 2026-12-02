@@ -1,7 +1,7 @@
+
 """API routes for community features."""
 
 from fastapi import APIRouter, Depends, Response, status
-from sqlalchemy.orm import Session
 
 from app.core.dependencies import DbSession, get_current_user
 from app.models.user import User
@@ -76,6 +76,20 @@ def rate_skill(
     )
 
 
+@router.get(
+    "/skills/{skill_id}/rating/me",
+    response_model=RatingResponse | None,
+)
+def get_my_rating(
+    skill_id: int,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    return CommunityService(db).get_user_rating(
+        skill_id, current_user.id
+    )
+
+
 @router.post(
     "/skills/{skill_id}/save",
     response_model=SavedSkillResponse,
@@ -132,6 +146,18 @@ def create_version(
     return CommunityService(db).create_version(
         skill_id, current_user.id, data
     )
+
+
+@router.get(
+    "/skills/{skill_id}/forks",
+    response_model=list[ForkResponse],
+)
+def list_forks(
+    skill_id: int,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    return CommunityService(db).list_forks(skill_id, current_user.id)
 
 
 @router.post(

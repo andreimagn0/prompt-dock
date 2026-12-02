@@ -1,3 +1,4 @@
+
 """Business logic for community features."""
 
 from fastapi import HTTPException
@@ -72,13 +73,18 @@ class CommunityService:
             )
         )
 
+    def get_user_rating(self, skill_id: int, user_id: int):
+        self._require_skill(skill_id)
+        return self.repo.get_rating(skill_id, user_id)
+
     def save_skill(self, skill_id: int, user_id: int):
         skill = self._require_skill(skill_id)
 
-        # treat other people's private skills as missing,
-        # like GET /skills/{id}
-        if not skill.is_public and skill.user_id != user_id: 
-            raise HTTPException(status_code=404, detail="Skill not found.")
+        if not skill.is_public and skill.user_id != user_id:
+            raise HTTPException(
+                status_code=404,
+                detail="Skill not found.",
+            )
 
         if self.repo.get_saved_skill(skill_id, user_id):
             raise HTTPException(
@@ -130,6 +136,25 @@ class CommunityService:
                 detail="Could not create version. Check whether that version number already exists.",
             )
 
+    def list_forks(self, original_skill_id: int, user_id: int):
+        original = self._require_skill(original_skill_id)
+
+        if not original.is_public and original.user_id != user_id:
+            raise HTTPException(
+                status_code=404,
+                detail="Skill not found.",
+            )
+
+        forks = self.repo.list_forks(original_skill_id)
+
+        # Do not expose forks of private skills owned by other users.
+        return [
+            fork
+            for fork in forks
+            if fork.forked_skill.is_public
+            or fork.forked_skill.user_id == user_id
+        ]
+
     def create_fork(
         self, original_skill_id: int, forked_skill_id: int, user_id: int
     ):
@@ -155,13 +180,19 @@ class CommunityService:
     def _require_skill(self, skill_id: int):
         skill = self.repo.get_skill(skill_id)
         if not skill:
-            raise HTTPException(status_code=404, detail="Skill not found.")
+            raise HTTPException(
+                status_code=404,
+                detail="Skill not found.",
+            )
         return skill
 
     def _require_comment(self, comment_id: int):
         comment = self.repo.get_comment(comment_id)
         if not comment:
-            raise HTTPException(status_code=404, detail="Comment not found.")
+            raise HTTPException(
+                status_code=404,
+                detail="Comment not found.",
+            )
         return comment
 
     @staticmethod
