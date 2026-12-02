@@ -1,48 +1,73 @@
 # Prompt Dock
 
-Prompt Dock is a full-stack web application where users can create, discover, save, rate, and share AI prompts and skills.
+Prompt Dock is a website for sharing AI prompts and skills. Users can browse and search skills by category, create their own, and save, rate, comment on, fork, and version skills made by others.
 
-The backend uses FastAPI, SQLAlchemy, SQLite, Pydantic, JWT authentication, password hashing, and pytest.
+- **Frontend:** Next.js, React, TypeScript, Tailwind CSS, ShadCN UI, Axios
+- **Backend:** FastAPI, SQLAlchemy, Pydantic, UV
+- **Database:** PostgreSQL
+- **Tests:** pytest, Jest, React Testing Library, Playwright
+- **Run:** Docker Compose, with Caddy for HTTPS
 
-## Setup
+## Run with Docker
 
-You will need Python 3.12 or newer and `uv`.
-
-Clone the repository and enter the project folder:
+You only need Docker with Docker Compose.
 
 ```bash
 git clone https://github.com/andreimagn0/prompt-dock.git
 cd prompt-dock
+cp .env.example .env
+docker compose up --build
 ```
 
-Install the dependencies:
+The defaults in `.env` work for local use. Do not commit `.env`.
 
-```bash
-uv sync
+Once it is running, open:
+
+- App: `https://localhost`
+- API: `https://localhost/api/v1`
+- API docs: `https://localhost/docs`
+
+The first time, the browser warns that the certificate is not trusted. Caddy makes its own certificate for `localhost`, so this is expected. Accept the warning to continue.
+
+The database starts with sample data. You can log in with any of these accounts:
+
+| Username | Password |
+|---|---|
+| `alice` | `password123` |
+| `bob` | `password123` |
+| `carol` | `password123` |
+
+To stop the app, press Ctrl+C or run `docker compose down`. Your data is kept for next time. To start over with a fresh database, run `docker compose down -v` and then `docker compose up --build` again.
+
+## How it fits together
+
+```text
+browser ──https://localhost──► caddy
+                                 ├─ /api, /docs ─► api (FastAPI) ─► db (PostgreSQL)
+                                 └─ everything else ─► web (Next.js)
 ```
 
-Create a local environment file:
+Caddy handles HTTPS and is the only service open to your machine, apart from PostgreSQL on `localhost:5432`. The API waits for the database, adds the sample data, and then starts.
+
+## Run without Docker
+
+You need Python 3.12+, `uv`, Node.js, and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
+
+Backend, from the project folder:
 
 ```bash
 cp .env.example .env
+uv sync
+uv run uvicorn --app-dir src app.main:app --reload
 ```
 
-Open `.env` and replace the placeholder `SECRET_KEY` with a secure secret. Do not commit `.env` to GitHub.
+To add the sample data:
 
-## Frontend Integration Verification
+```bash
+PYTHONPATH=src uv run python -m app.seed
+```
 
-The frontend was manually verified against the FastAPI backend in the local development environment.
-
-The following functionality was verified:
-
-- The Next.js frontend starts successfully with `npm run dev`.
-- The FastAPI backend starts successfully and communicates with the frontend.
-- The frontend uses `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1` for API requests.
-- Registration and login pages load correctly.
-- Backend data can be retrieved and displayed by the frontend.
-- Error states are displayed when the frontend cannot reach the API.
-
-For local development, create the frontend environment file before starting the application:
+Frontend, in a second terminal:
 
 ```bash
 cd frontend
@@ -51,107 +76,87 @@ npm install
 npm run dev
 ```
 
-The backend must be running at the same time.
+The app runs at `http://localhost:3000` and the API at `http://localhost:8000`.
 
-## Run the Backend
+## Tests
 
-Start the server with:
-
-```bash
-uv run uvicorn --app-dir src app.main:app --reload
-```
-
-The backend runs at:
-
-```text
-http://127.0.0.1:8000
-```
-
-The interactive API documentation is available at:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-## Run the Tests
-
-Run all tests with:
+Backend, from the project folder:
 
 ```bash
 uv run pytest
+uv run pytest --cov=app        # with coverage
 ```
 
-The tests cover authentication, users, categories, skills, community features, database behavior, repositories, schemas, and settings.
+Most backend tests use a temporary SQLite database. `tests/test_postgres.py` runs against PostgreSQL and is skipped unless `TEST_DATABASE_URL` points at a separate test database.
 
-## Main Features
-
-The API currently supports:
-
-- User registration and login
-- JWT authentication
-- User profiles
-- Category browsing
-- Public skill discovery
-- Creating, updating, and deleting skills
-- Ratings and comments
-- Reports
-- Saved skills
-- Skill version history
-- Skill forks
-
-API endpoints use the `/api/v1` prefix.
-
-## Project Structure
-
-```text
-src/app/
-├── api/
-├── core/
-├── models/
-├── repository/
-├── routes/
-├── schemas/
-├── services/
-└── main.py
-
-tests/
-```
-
-The main folders are:
-
-- `models`: Database models
-- `schemas`: Request and response validation
-- `repository`: Database queries
-- `services`: Application logic
-- `routes`: API endpoints
-- `core`: Settings, authentication, and database setup
-- `tests`: Automated tests
-
-## Database
-
-The project uses SQLite by default. The database URL is:
-
-```text
-sqlite:///./prompt_dock.db
-```
-
-The database tables are created when the application starts.
-
-## Authentication and Security
-
-Passwords are hashed before being stored. Password hashes are not included in API responses.
-
-Users need a valid JWT to access protected routes. Users can only edit or delete their own skills.
-
-The application also includes CORS configuration and request logging. Logs include the request method, path, status code, and processing time, but do not include passwords or JWT tokens.
-
-## Team Workflow
-
-Each team member works on a separate branch. Changes are tested and submitted through a pull request before being merged into `main`.
-
-To update your local copy:
+Frontend, from the `frontend/` folder:
 
 ```bash
-git checkout main
-git pull
+npm test
+npm run test:coverage          # with coverage
+```
+
+End-to-end tests use Playwright and run against the Docker app, so start it first:
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+## Features
+
+- Sign up, log in, and log out (with a confirmation)
+- Browse skills, search them, and filter by category
+- Create, edit, and delete your own skills, public or private
+- Rate, comment on, and save skills
+- Fork a skill to get your own copy, and save versions of your skills
+- Profile page with your skills, saved skills, and account settings (change username, email, or password, or delete your account)
+- Works on mobile and desktop
+
+## Security
+
+- Passwords are hashed with Argon2 and never returned by the API.
+- The login token is a JWT kept in an `HttpOnly` cookie, so page scripts cannot read it. It is not stored in local storage.
+- After 5 wrong passwords, that username is blocked from that IP address for 15 minutes.
+- Users can only change or delete their own skills, comments, and account.
+- The API only accepts requests from the origins and hosts listed in `.env`, and checks all input with Pydantic.
+- Security headers are sent by the API, the frontend, and Caddy.
+- Passwords, tokens, and request bodies are not written to the logs.
+
+### Deploying with HTTPS
+
+To run on a real domain, point the domain at the server and set these in `.env`:
+
+```bash
+ENVIRONMENT=production
+SECRET_KEY=<a long random value>
+POSTGRES_PASSWORD=<a new strong password>
+SITE_ADDRESS=promptdock.example.com
+CADDY_TLS=admin@example.com
+ALLOWED_HOSTS=promptdock.example.com
+ALLOWED_ORIGINS=https://promptdock.example.com
+```
+
+Caddy then gets a real certificate from Let's Encrypt. In production the API refuses to start with a weak or placeholder `SECRET_KEY`, and the sample data is not added.
+
+## Project structure
+
+```text
+src/app/          FastAPI backend
+  routes/         API endpoints
+  services/       app logic
+  repository/     database queries
+  models/         database tables
+  schemas/        request and response checks
+  core/           settings, login, database setup
+tests/            backend tests
+
+frontend/src/
+  app/            pages (each folder is a URL)
+  components/     shared UI, including the ShadCN components
+  api/            Axios calls to the backend
+  context/        login state
+  __tests__/      frontend tests
+frontend/e2e/     Playwright tests
 ```

@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import Base
-from app.models import Category, Skill, User
+from app.models import Category, Fork, Rating, Skill, User
 
 
 @pytest.fixture
@@ -137,3 +137,75 @@ def test_deleting_original_keeps_fork_with_null_parent(session: Session) -> None
     session.expire_all()
 
     assert session.get(Skill, fork.id).parent_skill_id is None
+
+
+@pytest.mark.parametrize("value", [0, -1, 6])
+def test_rating_value_must_be_between_one_and_five(
+    session: Session, value: int
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+    session.add(Rating(skill_id=skill.id, user_id=user.id, value=value))
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_one_rating_per_user_per_skill(session: Session) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+    session.add(Rating(skill_id=skill.id, user_id=user.id, value=4))
+    session.commit()
+
+    session.add(Rating(skill_id=skill.id, user_id=user.id, value=5))
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_skill_cannot_be_recorded_as_fork_of_itself(session: Session) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+    session.add(
+        Fork(original_skill_id=skill.id, forked_skill_id=skill.id, user_id=user.id)
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_skill_can_only_be_a_fork_once(session: Session) -> None:
+    user = make_user(session)
+    category = make_category(session)
+    first = make_skill(session, user, category)
+    second = make_skill(session, user, category)
+    copy = make_skill(session, user, category)
+    session.add(
+        Fork(original_skill_id=first.id, forked_skill_id=copy.id, user_id=user.id)
+    )
+    session.commit()
+
+    session.add(
+        Fork(original_skill_id=second.id, forked_skill_id=copy.id, user_id=user.id)
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_deleting_original_removes_fork_record_but_keeps_copy(
+    session: Session,
+) -> None:
+    user = make_user(session)
+    category = make_category(session)
+    original = make_skill(session, user, category)
+    copy = make_skill(session, user, category, parent=original)
+    session.add(
+        Fork(original_skill_id=original.id, forked_skill_id=copy.id, user_id=user.id)
+    )
+    session.commit()
+
+    session.execute(delete(Skill).where(Skill.id == original.id))
+    session.commit()
+    session.expire_all()
+
+    assert session.scalars(select(Fork)).all() == []
+    assert session.get(Skill, copy.id).parent_skill_id is None

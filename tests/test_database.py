@@ -1,7 +1,9 @@
 from collections.abc import Generator
 
 import pytest
-from sqlalchemy import ForeignKey, create_engine, select, text
+from fastapi.testclient import TestClient
+from sqlalchemy import ForeignKey, create_engine, inspect, select, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -11,7 +13,9 @@ from sqlalchemy.orm import (
     sessionmaker,
 )
 
-from app.core.database import Base, engine, get_db
+from app import main
+from app.core import database
+from app.core.database import Base, get_db
 
 
 class ScratchBase(DeclarativeBase):
@@ -33,23 +37,37 @@ class Child(ScratchBase):
 
 
 @pytest.fixture
-def temp_session(tmp_path) -> Generator[Session, None, None]:
+def sqlite_engine(tmp_path) -> Generator[Engine, None, None]:
+    """Explicit SQLite engine for tests; the runtime database is PostgreSQL."""
+
     temp_engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
-    ScratchBase.metadata.create_all(temp_engine)
-
-    session = sessionmaker(bind=temp_engine)()
-    yield session
-
-    session.close()
+    yield temp_engine
     temp_engine.dispose()
 
 
-def test_get_db_yields_session_and_closes_it() -> None:
+@pytest.fixture
+def temp_session(sqlite_engine: Engine) -> Generator[Session, None, None]:
+    ScratchBase.metadata.create_all(sqlite_engine)
+
+    session = sessionmaker(bind=sqlite_engine)()
+    yield session
+
+    session.close()
+
+
+def test_get_db_yields_session_and_closes_it(
+    monkeypatch: pytest.MonkeyPatch, sqlite_engine: Engine
+) -> None:
+    # Bind get_db to SQLite so the test does not need a PostgreSQL server.
+    monkeypatch.setattr(
+        database, "SessionLocal", sessionmaker(bind=sqlite_engine)
+    )
+
     generator = get_db()
     db = next(generator)
 
     assert isinstance(db, Session)
-    assert db.get_bind() is engine
+    assert db.get_bind() is sqlite_engine
 
     db.connection()
     assert db.in_transaction()
@@ -60,9 +78,24 @@ def test_get_db_yields_session_and_closes_it() -> None:
     assert not db.in_transaction()
 
 
-def test_sqlite_foreign_keys_are_enabled() -> None:
-    with engine.connect() as connection:
+def test_sqlite_foreign_keys_are_enabled(sqlite_engine: Engine) -> None:
+    with sqlite_engine.connect() as connection:
         assert connection.execute(text("PRAGMA foreign_keys")).scalar() == 1
+
+
+def test_startup_creates_tables(
+    monkeypatch: pytest.MonkeyPatch, sqlite_engine: Engine
+) -> None:
+    # Tables are created by the app lifespan, not at import time.
+    monkeypatch.setattr(main, "engine", sqlite_engine)
+    assert inspect(sqlite_engine).get_table_names() == []
+
+    with TestClient(main.app):
+        pass
+
+    assert set(Base.metadata.tables) <= set(
+        inspect(sqlite_engine).get_table_names()
+    )
 
 
 def test_shared_base_has_no_test_tables() -> None:

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
 import { Menu } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { LogoutButton } from "@/components/layout/LogoutButton"
 import {
   Sheet,
   SheetContent,
@@ -25,7 +26,7 @@ function NavLink({ href, ...props }: NavLinkProps) {
 }
 
 function NavLinks() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
 
   return (
     <>
@@ -50,9 +51,7 @@ function NavLinks() {
               {user.username}
             </NavLink>
 
-            <Button variant="outline" onClick={logout}>
-              Logout
-            </Button>
+            <LogoutButton variant="outline">Logout</LogoutButton>
 
           </>
         ) : (

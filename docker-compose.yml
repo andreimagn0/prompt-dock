@@ -1,0 +1,102 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-promptdock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-promptdock}
+    ports:
+      # Published on this machine only (127.0.0.1), for running the API
+      # outside Docker. Containers always use db:5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      # Inside Docker the database is reached by its service name, not
+      # localhost. This overrides the DATABASE_URL in .env, which is for
+      # running the API directly on your machine.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-promptdock}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-promptdock}
+      # The browser reaches the API through Caddy on the same origin as the
+      # frontend, so CORS is only needed for the direct dev server on :3000.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost,http://localhost:3000}
+      # Host names the API answers to. Must include SITE_ADDRESS.
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      # Every browser request arrives over HTTPS through Caddy.
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # Trust X-Forwarded-Proto/For from Caddy so redirects use https://.
+      # Safe because the API port is not published; only containers on this
+      # Compose network can reach it.
+      FORWARDED_ALLOW_IPS: "*"
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "PYTHONPATH=src uv run --no-dev python -m app.seed &&
+      uv run --no-dev uvicorn --app-dir src app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --no-server-header"
+    healthcheck:
+      # Sends the first ALLOWED_HOSTS entry as the Host header so the trusted
+      # host check passes with production domains too.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request; host = os.environ.get('ALLOWED_HOSTS', 'localhost').split(',')[0].strip(); urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/docs', headers={'Host': host}))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Same-origin path: the browser calls https://<site>/api/v1 and Caddy
+        # forwards it to the API, so there is no mixed content or CORS.
+        # Only set PUBLIC_API_URL if the API lives on a different HTTPS origin.
+        # It is baked in at build time; rebuild after changing it.
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-/api/v1}
+    expose:
+      - "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      # "internal" = Caddy's local CA. Set to an email address in production
+      # to get a Let's Encrypt certificate.
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates, keys and the local CA live here, never in the repo.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

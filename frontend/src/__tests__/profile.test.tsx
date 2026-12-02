@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
 import { AuthProvider } from "@/context/AuthContext"
-import { getMe, type User } from "@/api/auth"
+import { getMe, logout, type User } from "@/api/auth"
 import { updateMe, deleteMe, getUser, getUserSkills } from "@/api/users"
 import { getSavedSkills } from "@/api/community"
 import { getCategories } from "@/api/categories"
@@ -21,6 +21,7 @@ jest.mock("sonner", () => ({
 
 jest.mock("@/api/auth", () => ({
     login: jest.fn(),
+    logout: jest.fn(),
     getMe: jest.fn(),
 }))
 
@@ -44,7 +45,6 @@ const budgetSkill: Skill = {
 
 // Log in as alice and open the profile page
 async function openProfile() {
-    localStorage.setItem("token", "abc")
     jest.mocked(getMe).mockResolvedValue(alice)
     render(<AuthProvider><ProfilePage /></AuthProvider>)
     await screen.findByRole("heading", { name: "@alice" })
@@ -57,6 +57,7 @@ async function openSettings() {
 
 beforeEach(() => {
     jest.resetAllMocks()
+    jest.mocked(logout).mockResolvedValue({} as never)
     jest.mocked(getUserSkills).mockResolvedValue({ data: [], page: 1, limit: 4, total: 0 })
     jest.mocked(getSavedSkills).mockResolvedValue([])
     jest.mocked(getCategories).mockResolvedValue([])
@@ -81,6 +82,52 @@ describe("ProfilePage settings", () => {
         })
         expect(screen.getByRole("heading", { name: "@alice2" })).toBeTruthy()
         expect(screen.getByLabelText<HTMLInputElement>("Current password").value).toBe("")
+    })
+
+    it("sends a new password when one is entered and clears the password fields", async () => {
+        jest.mocked(updateMe).mockResolvedValue(alice)
+        await openSettings()
+
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profile updated"))
+        expect(updateMe).toHaveBeenCalledWith({
+            current_password: "password123",
+            username: "alice",
+            email: "alice@example.com",
+            new_password: "brand-new-pass",
+        })
+        for (const label of ["New password", "Confirm new password", "Current password"]) {
+            expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe("")
+        }
+    })
+
+    it("stops when the new passwords do not match", async () => {
+        await openSettings()
+
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "different-pass" } })
+        fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+        expect((await screen.findByRole("alert")).textContent).toBe("New passwords do not match")
+        expect(updateMe).not.toHaveBeenCalled()
+    })
+
+    it("limits the new password to 8 to 128 characters, like the backend", async () => {
+        await openSettings()
+
+        const newPassword = screen.getByLabelText<HTMLInputElement>("New password")
+        expect(newPassword.minLength).toBe(8)
+        expect(newPassword.maxLength).toBe(128)
+        expect(newPassword.required).toBe(false)
+        expect(screen.getByLabelText<HTMLInputElement>("Confirm new password").required).toBe(false)
+
+        fireEvent.change(newPassword, { target: { value: "brand-new-pass" } })
+        expect(screen.getByLabelText<HTMLInputElement>("Confirm new password").required).toBe(true)
     })
 
     it("shows the backend error when the update fails", async () => {
@@ -108,7 +155,7 @@ describe("ProfilePage account deletion", () => {
 
         await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
         expect(deleteMe).not.toHaveBeenCalled()
-        expect(localStorage.getItem("token")).toBe("abc")
+        expect(logout).not.toHaveBeenCalled()
     })
 
     it("deletes the account and logs out after confirming", async () => {
@@ -120,7 +167,7 @@ describe("ProfilePage account deletion", () => {
 
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Account deleted"))
         expect(deleteMe).toHaveBeenCalledTimes(1)
-        expect(localStorage.getItem("token")).toBeNull()
+        expect(logout).toHaveBeenCalledTimes(1)
         // The page renders nothing once the user is cleared from auth state
         expect(screen.queryByRole("heading", { name: "@alice" })).toBeNull()
     })
@@ -134,7 +181,7 @@ describe("ProfilePage account deletion", () => {
 
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Server error"))
         expect(toast.success).not.toHaveBeenCalled()
-        expect(localStorage.getItem("token")).toBe("abc")
+        expect(logout).not.toHaveBeenCalled()
         // The dialog stays open so the user can retry or cancel
         expect(screen.getByRole("alertdialog")).toBeTruthy()
         await waitFor(() =>
@@ -144,13 +191,14 @@ describe("ProfilePage account deletion", () => {
 })
 
 describe("ProfilePage sign out", () => {
-    it("clears the token and the user", async () => {
+    it("logs out and clears the user", async () => {
         await openProfile()
 
         fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
+        fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
 
         await waitFor(() => expect(screen.queryByRole("heading", { name: "@alice" })).toBeNull())
-        expect(localStorage.getItem("token")).toBeNull()
+        expect(logout).toHaveBeenCalledTimes(1)
     })
 })
 

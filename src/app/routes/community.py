@@ -1,9 +1,13 @@
+
 """API routes for community features."""
 
 from fastapi import APIRouter, Depends, Response, status
-from sqlalchemy.orm import Session
 
-from app.core.dependencies import DbSession, get_current_user
+from app.core.dependencies import (
+    DbSession,
+    get_current_user,
+    get_optional_user,
+)
 from app.models.user import User
 from app.schemas.community import (
     CommentCreate,
@@ -11,6 +15,7 @@ from app.schemas.community import (
     CommentUpdate,
     ForkCreate,
     ForkResponse,
+    ForkedSkillResponse,
     RatingCreate,
     RatingResponse,
     SavedSkillResponse,
@@ -59,6 +64,19 @@ def delete_comment(
 ):
     CommunityService(db).delete_comment(comment_id, current_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# returns null (200) when the user hasn't rated the skill yet
+@router.get(
+    "/skills/{skill_id}/rating",
+    response_model=RatingResponse | None,
+)
+def get_my_rating(
+    skill_id: int,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    return CommunityService(db).get_my_rating(skill_id, current_user.id)
 
 
 @router.put(
@@ -134,6 +152,23 @@ def create_version(
     )
 
 
+@router.get(
+    "/skills/{skill_id}/forks",
+    response_model=list[ForkedSkillResponse],
+)
+def list_forks(
+    skill_id: int,
+    db: DbSession,
+    current_user: User | None = Depends(get_optional_user),
+):
+    user_id = current_user.id if current_user else None
+
+    return CommunityService(db).list_forks(
+        skill_id,
+        user_id,
+    )
+
+
 @router.post(
     "/forks",
     response_model=ForkResponse,
@@ -146,6 +181,6 @@ def create_fork(
 ):
     return CommunityService(db).create_fork(
         data.original_skill_id,
-        data.forked_skill_id,
         current_user.id,
+        data.forked_skill_id,
     )
