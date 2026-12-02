@@ -1,10 +1,13 @@
+
 """Request and response schemas for community features."""
 
 from datetime import datetime
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+
 from app.schemas.skill import SkillResponse
+from app.schemas.user import UserPublic
 
 
 class SkillVersionCreate(BaseModel):
@@ -53,6 +56,16 @@ class ForkResponse(BaseModel):
     forked_skill_id: int
     user_id: int
     created_at: datetime
+
+
+class ForkedSkillResponse(BaseModel):
+    """Public information about a forked skill and its author."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    author: UserPublic = Field(validation_alias="user")
 
 
 class CommentCreate(BaseModel):

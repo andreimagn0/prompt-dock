@@ -1016,3 +1016,78 @@ def test_my_rating_persists_across_sessions(tmp_path) -> None:
     assert response.status_code == 200
     assert response.json()["value"] == 3
     engine.dispose()
+
+
+def test_list_forks_for_skill(client: TestClient, session: Session) -> None:
+    original_owner = make_user(session, "original_owner")
+    fork_owner = make_user(session, "fork_owner")
+    category = make_category(session)
+
+    original = make_skill(session, original_owner, category)
+    forked = make_skill(session, fork_owner, category)
+
+    # Create the fork relationship.
+    create_response = client.post(
+        "/community/forks",
+        json={
+            "original_skill_id": original.id,
+            "forked_skill_id": forked.id,
+        },
+        headers=auth(fork_owner),
+    )
+    assert create_response.status_code == 201
+
+    # Visitors can retrieve public forks without logging in.
+    response = client.get(
+        f"/community/skills/{original.id}/forks",
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+    fork_data = response.json()[0]
+
+    assert fork_data["id"] == forked.id
+    assert fork_data["title"] == forked.title
+    assert fork_data["author"]["id"] == fork_owner.id
+    assert fork_data["author"]["username"] == fork_owner.username
+
+
+def test_list_forks_returns_empty_list(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.get(
+        f"/community/skills/{skill.id}/forks",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_forks_for_missing_skill_returns_404(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+
+    response = client.get(
+        "/community/skills/999/forks",
+        headers=auth(user),
+    )
+
+    assert response.status_code == 404
+
+
+def test_list_forks_allows_unauthenticated_access(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.get(f"/community/skills/{skill.id}/forks")
+
+    assert response.status_code == 200
+    assert response.json() == []

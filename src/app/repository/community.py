@@ -1,8 +1,9 @@
+
 """Database operations for community features."""
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.comment import Comment
 from app.models.fork import Fork
@@ -58,13 +59,24 @@ class CommunityRepository:
         )
         return list(self.db.scalars(statement).all())
 
+    def list_forks(self, original_skill_id: int):
+        """Return skills forked from the given original skill."""
+
+        statement = (
+            select(Skill)
+            .options(selectinload(Skill.user))
+            .where(Skill.parent_skill_id == original_skill_id)
+            .order_by(Skill.created_at.desc())
+        )
+        return list(self.db.scalars(statement).all())
+
     def list_saved_skills(self, user_id: int):
         statement = (
             select(SavedSkill)
             .join(SavedSkill.skill)
             .where(
-                SavedSkill.user_id == user_id, 
-                or_(Skill.is_public.is_(True), Skill.user_id == user_id)
+                SavedSkill.user_id == user_id,
+                or_(Skill.is_public.is_(True), Skill.user_id == user_id),
             )
             .order_by(SavedSkill.created_at.desc())
         )

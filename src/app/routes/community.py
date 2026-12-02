@@ -1,9 +1,13 @@
+
 """API routes for community features."""
 
 from fastapi import APIRouter, Depends, Response, status
-from sqlalchemy.orm import Session
 
-from app.core.dependencies import DbSession, get_current_user
+from app.core.dependencies import (
+    DbSession,
+    get_current_user,
+    get_optional_user,
+)
 from app.models.user import User
 from app.schemas.community import (
     CommentCreate,
@@ -11,6 +15,7 @@ from app.schemas.community import (
     CommentUpdate,
     ForkCreate,
     ForkResponse,
+    ForkedSkillResponse,
     RatingCreate,
     RatingResponse,
     SavedSkillResponse,
@@ -144,6 +149,23 @@ def create_version(
 ):
     return CommunityService(db).create_version(
         skill_id, current_user.id, data
+    )
+
+
+@router.get(
+    "/skills/{skill_id}/forks",
+    response_model=list[ForkedSkillResponse],
+)
+def list_forks(
+    skill_id: int,
+    db: DbSession,
+    current_user: User | None = Depends(get_optional_user),
+):
+    user_id = current_user.id if current_user else None
+
+    return CommunityService(db).list_forks(
+        skill_id,
+        user_id,
     )
 
 
