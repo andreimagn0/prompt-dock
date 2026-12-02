@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AuthShowcase } from "@/components/auth/AuthShowcase"
+import { safeNext } from "@/lib/loginRedirect"
 
 
 export default function LoginPage() {
@@ -22,7 +23,7 @@ export default function LoginPage() {
 
     // Logged-in users don't need this page (this also runs right after a successful login)
     useEffect(() => {
-        if (user) router.replace("/")
+        if (user) router.replace(safeNext(window.location.search))
     }, [user, router])
 
     async function handleSubmit(e: SubmitEvent) {

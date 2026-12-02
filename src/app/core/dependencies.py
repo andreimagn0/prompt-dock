@@ -33,7 +33,12 @@ def _user_from_token(
     if token is None:
         return None
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=[settings.algorithm],
+            options={"require": ["exp", "sub"]},
+        )
         user = db.get(User, int(payload["sub"]))
     except Exception:
         return None

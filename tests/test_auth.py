@@ -177,3 +177,24 @@ def test_expired_login_cookie_is_rejected(client):
     client.cookies.set("access_token", old_token(user_id, minutes_left=-1))
 
     assert client.get("/api/v1/users/me").status_code == 401
+
+
+def test_token_without_expiry_is_rejected(client):
+    user_id = client.post(f"{API}/register", json=NEW_USER).json()["id"]
+    forever = jwt.encode({"sub": str(user_id)}, settings.secret_key, algorithm=settings.algorithm)
+    client.cookies.set("access_token", forever)
+
+    assert client.get("/api/v1/users/me").status_code == 401
+
+
+def test_deleting_account_with_old_cookie_still_logs_out(client):
+    user_id = client.post(f"{API}/register", json=NEW_USER).json()["id"]
+    client.cookies.set("access_token", old_token(user_id, minutes_left=5))
+
+    response = client.delete("/api/v1/users/me")
+
+    cookies = response.headers.get_list("set-cookie")
+    assert response.status_code == 200
+    assert len(cookies) == 2
+    assert cookies[-1].startswith('access_token=""')
+    assert "Max-Age=0" in cookies[-1]

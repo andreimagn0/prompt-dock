@@ -1,7 +1,7 @@
 
 """API routes for community features."""
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, status
 
 from app.core.dependencies import (
     DbSession,
@@ -63,7 +63,6 @@ def delete_comment(
     current_user: User = Depends(get_current_user),
 ):
     CommunityService(db).delete_comment(comment_id, current_user.id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # returns null (200) when the user hasn't rated the skill yet
@@ -117,7 +116,6 @@ def unsave_skill(
     current_user: User = Depends(get_current_user),
 ):
     CommunityService(db).unsave_skill(skill_id, current_user.id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/saved-skills", response_model=list[SavedSkillResponse])

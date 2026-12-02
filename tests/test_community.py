@@ -1,5 +1,7 @@
 from collections.abc import Generator
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.v1.routes import api_router
 from app.core.auth import create_access_token
 from app.core.database import Base, get_db
+from app.core.settings import settings
 from app.models import (
     Category,
     Comment,
@@ -1093,3 +1096,35 @@ def test_list_forks_allows_unauthenticated_access(
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_delete_routes_renew_an_old_login_cookie(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+    client.post(f"/community/skills/{skill.id}/save", headers=auth(user))
+    comment_id = client.post(
+        f"/community/skills/{skill.id}/comments",
+        json={"content": "Helpful skill!"},
+        headers=auth(user),
+    ).json()["id"]
+
+    expire = datetime.now(timezone.utc) + timedelta(minutes=5)
+    old_cookie = jwt.encode(
+        {"sub": str(user.id), "exp": expire},
+        settings.secret_key,
+        algorithm=settings.algorithm,
+    )
+
+    for path in (
+        f"/community/skills/{skill.id}/save",
+        f"/community/comments/{comment_id}",
+    ):
+        client.cookies.clear()
+        client.cookies.set("access_token", old_cookie)
+
+        response = client.delete(path)
+
+        assert response.status_code == 204
+        assert "access_token=" in response.headers["set-cookie"]
