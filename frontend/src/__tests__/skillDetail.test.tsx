@@ -3,7 +3,7 @@ import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios"
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe } from "@/api/auth"
 import { deleteSkill, getSkill, type Skill } from "@/api/skills"
-import { createFork, getForks, getMyRating, rateSkill } from "@/api/community"
+import { createFork, createVersion, getForks, getMyRating, getVersions, rateSkill } from "@/api/community"
 import { getUser } from "@/api/users"
 import { getCategories } from "@/api/categories"
 import { SkillDetail } from "@/components/skills/SkillDetail"
@@ -136,7 +136,6 @@ describe("SkillDetail", () => {
     const owner = await screen.findByRole("link", { name: "@alice" })
 
     expect(owner.getAttribute("href")).toBe("/users/1")
-    expect(getUser).toHaveBeenCalledWith("1")
   })
 
   it("shows the category name and links back to the category", async () => {
@@ -149,16 +148,13 @@ describe("SkillDetail", () => {
     expect(category.getAttribute("href")).toBe("/categories/2")
   })
 
-  it("falls back to IDs when the owner and category can't be loaded", async () => {
-    jest.mocked(getUser).mockRejectedValue(httpError(500))
+  it("falls back to the ID when the category can't be loaded", async () => {
     jest.mocked(getCategories).mockRejectedValue(httpError(500))
 
     renderDetail()
 
-    const owner = await screen.findByRole("link", { name: "User #1" })
-    const category = screen.getByRole("link", { name: "Category #2" })
+    const category = await screen.findByRole("link", { name: "Category #2" })
 
-    expect(owner.getAttribute("href")).toBe("/users/1")
     expect(category.getAttribute("href")).toBe("/categories/2")
   })
 
@@ -187,7 +183,7 @@ describe("SkillDetail", () => {
 
     for (const name of ["Rating", "Save and fork", "Forks"]) {
       expect(
-        within(community).getByRole("heading", { level: 3, name })
+        within(community).getByRole("heading", { level: 2, name })
       ).toBeTruthy()
     }
     for (const name of ["Skill content", "Saved versions", "Comments"]) {
@@ -230,6 +226,18 @@ describe("SkillDetail", () => {
     expect(screen.getByText(/Forked from/)).toBeTruthy()
   })
 
+  it("doesn't link to an original that can't be loaded", async () => {
+    jest.mocked(getSkill)
+      .mockResolvedValueOnce({ ...skill, id: 12, title: "My copy", parent_skill_id: 7 })
+      .mockRejectedValueOnce(httpError(404))
+
+    renderDetail()
+
+    await waitFor(() =>
+      expect(screen.getByText("the original skill").closest("a")).toBeNull()
+    )
+  })
+
   it("goes to the original's forks after deleting your fork", async () => {
     jest.mocked(getMe).mockResolvedValue(loggedInUser)
     jest.mocked(getSkill).mockResolvedValue({ ...skill, id: 12, parent_skill_id: 7 })
@@ -248,6 +256,56 @@ describe("SkillDetail", () => {
 
     expect(await screen.findByText("No snapshots saved yet.")).toBeTruthy()
     expect(screen.getByText(/this skill is on version 3/)).toBeTruthy()
+  })
+
+  it("stops the owner from saving the same snapshot twice", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(createVersion).mockResolvedValueOnce({
+      id: 9,
+      skill_id: 7,
+      version_number: 3,
+      title: skill.title,
+      description: skill.description,
+      content: skill.content,
+      created_by: 1,
+      created_at: "2026-03-01T00:00:00Z",
+    })
+
+    renderDetail()
+    await screen.findByText("No snapshots saved yet.")
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save snapshot of version 3" })
+    )
+
+    const saved = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Version 3 saved",
+    })
+    expect(saved.disabled).toBe(true)
+    expect(createVersion).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the current snapshot as already saved", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(getVersions).mockResolvedValueOnce([
+      {
+        id: 9,
+        skill_id: 7,
+        version_number: 3,
+        title: skill.title,
+        description: null,
+        content: null,
+        created_by: 1,
+        created_at: "2026-03-01T00:00:00Z",
+      },
+    ])
+
+    renderDetail()
+
+    const saved = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Version 3 saved",
+    })
+    expect(saved.disabled).toBe(true)
   })
 
 it("allows a logged-in user to submit a rating", async () => {

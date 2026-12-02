@@ -96,7 +96,7 @@ export function SkillDetail({ skillId }: Props) {
               <p className="break-words text-muted-foreground">
                 {skill.description}
               </p>
-              <SkillAuthor userId={skill.user_id} />
+              <SkillAuthor author={skill.author} />
               {skill.parent_skill_id !== null && (
                 <ForkedFrom originalId={skill.parent_skill_id} />
               )}

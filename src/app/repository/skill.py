@@ -1,7 +1,7 @@
 """Database operations for skills: discovery and management."""
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import Skill
 from app.schemas.skill import SkillCreate, SkillUpdate
@@ -50,7 +50,12 @@ def list_public_skills(
         filters.append(Skill.user_id == user_id)
 
     total = db.scalar(select(func.count()).select_from(Skill).where(*filters))
-    query = select(Skill).where(*filters).order_by(*SORTS[sort])
+    query = (
+        select(Skill)
+        .options(selectinload(Skill.user), selectinload(Skill.ratings))
+        .where(*filters)
+        .order_by(*SORTS[sort])
+    )
     if limit is not None:
         query = query.offset((page - 1) * limit).limit(limit)
     return list(db.scalars(query)), total

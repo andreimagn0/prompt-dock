@@ -227,6 +227,9 @@ export function SkillCommunity({ skill, children, details }: Props) {
   }
 
   const isOwner = user?.id === skill.user_id
+  const currentSnapshotSaved = versions.some(
+    (version) => version.version_number === skill.current_version
+  )
 
   // Comments sit below both columns, so on phones the actions come before them
   return (
@@ -244,11 +247,13 @@ export function SkillCommunity({ skill, children, details }: Props) {
                 type="button"
                 variant="outline"
                 onClick={saveVersion}
-                disabled={versionPending}
+                disabled={versionPending || versionsLoading || currentSnapshotSaved}
               >
                 {versionPending
                   ? "Saving..."
-                  : `Save snapshot of version ${skill.current_version}`}
+                  : currentSnapshotSaved
+                    ? `Version ${skill.current_version} saved`
+                    : `Save snapshot of version ${skill.current_version}`}
               </Button>
             )}
           </div>
@@ -316,7 +321,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
 
       <aside className="space-y-4 lg:row-span-2" aria-label="Community">
         <section className="space-y-3 rounded-xl border p-4">
-          <h3 className="font-semibold">Rating</h3>
+          <h2 className="font-semibold">Rating</h2>
           <p className="text-sm text-muted-foreground">
             Average rating:{" "}
             {average === null
@@ -374,7 +379,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
         </section>
 
         <section className="space-y-3 rounded-xl border p-4">
-          <h3 className="font-semibold">Save and fork</h3>
+          <h2 className="font-semibold">Save and fork</h2>
           {user ? (
             <div className="flex flex-col gap-2">
               <Button
@@ -426,7 +431,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
         </section>
 
         <section className="space-y-3 rounded-xl border p-4">
-          <h3 className="font-semibold">Forks</h3>
+          <h2 className="font-semibold">Forks</h2>
           {forksError ? (
             <p className="text-sm text-destructive" role="alert">
               Unable to load forks.
@@ -461,7 +466,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
         </section>
 
         <section className="rounded-xl border p-4">
-          <h3 className="sr-only">Details</h3>
+          <h2 className="sr-only">Details</h2>
           {details}
         </section>
       </aside>
