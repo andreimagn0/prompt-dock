@@ -1,3 +1,7 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+
 API = "/api/v1/auth"
 NEW_USER = {"username": "jay", "email": "jay@example.com", "password": "secret123"}
 LOGIN = {"identifier": "jay", "password": "secret123"}
@@ -64,8 +68,8 @@ def test_login_with_username_or_email(client):
 
     assert by_username.status_code == 200
     assert by_email.status_code == 200
-    assert by_username.json()["token_type"] == "bearer"
-    assert by_username.json()["access_token"]
+    assert by_username.cookies["access_token"]
+    assert "access_token" not in by_username.json()
 
 
 def test_login_wrong_password(client):
@@ -108,3 +112,22 @@ def test_logout_clears_cookie(client):
 
     assert client.post(f"{API}/logout").status_code == 204
     assert client.get("/api/v1/users/me").status_code == 401
+
+def test_login_locks_after_five_wrong_passwords(client):
+    client.post(f"{API}/register", json={"username": "jay", "email": "jay@example.com", "password": "secret123"})
+    for _ in range(5):
+        assert client.post(f"{API}/login", json={"identifier": "jay", "password": "wrong"}).status_code == 401
+
+    blocked = client.post(f"{API}/login", json={"identifier": "jay", "password": "secret123"})
+    assert blocked.status_code == 429
+
+
+def test_lockout_does_not_block_other_ip_addresses(client):
+    client.post(f"{API}/register", json={"username": "jay", "email": "jay@example.com", "password": "secret123"})
+    for _ in range(5):
+        client.post(f"{API}/login", json={"identifier": "jay", "password": "wrong"})
+
+    # the real owner, on a different network, can still log in
+    other_network = TestClient(app, client=("10.0.0.2", 50000))
+    allowed = other_network.post(f"{API}/login", json={"identifier": "jay", "password": "secret123"})
+    assert allowed.status_code == 200

@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base, get_db
 from app.main import app
+from app.routes.auth import failed_logins
 
 
 @pytest.fixture
@@ -50,9 +51,15 @@ def token(client):
     """Register a user and return their login token."""
     client.post("/api/v1/auth/register", json={"username": "jay", "email": "jay@example.com", "password": "secret123"})
     response = client.post("/api/v1/auth/login", json={"identifier": "jay", "password": "secret123"})
-    return response.json()["access_token"]
+    return response.cookies["access_token"]
 
 
 @pytest.fixture
 def auth_headers(token):
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(autouse=True)
+def reset_login_limit():
+    """Each test starts with no failed logins recorded."""
+    failed_logins.clear()

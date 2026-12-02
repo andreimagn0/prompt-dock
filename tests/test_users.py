@@ -13,7 +13,7 @@ V1 = "/api/v1"
 def register(client, username, password="secret123"):
     """Register and log in a user, returning bearer headers for them."""
     client.post(f"{V1}/auth/register", json={"username": username, "email": f"{username}@example.com", "password": password})
-    token = client.post(f"{V1}/auth/login", json={"identifier": username, "password": password}).json()["access_token"]
+    token = client.post(f"{V1}/auth/login", json={"identifier": username, "password": password}).cookies["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
 

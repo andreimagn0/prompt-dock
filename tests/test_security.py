@@ -192,7 +192,7 @@ def test_logs_do_not_contain_passwords_or_tokens(client, caplog) -> None:
             f"{API}/auth/login",
             json={"identifier": "logcheck", "password": password},
         )
-        token = response.json()["access_token"]
+        token = response.cookies["access_token"]
         client.get(f"{API}/users/me", headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == 200
