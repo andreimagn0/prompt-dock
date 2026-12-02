@@ -89,20 +89,6 @@ def rate_skill(
     )
 
 
-@router.get(
-    "/skills/{skill_id}/rating/me",
-    response_model=RatingResponse | None,
-)
-def get_my_rating(
-    skill_id: int,
-    db: DbSession,
-    current_user: User = Depends(get_current_user),
-):
-    return CommunityService(db).get_user_rating(
-        skill_id, current_user.id
-    )
-
-
 @router.post(
     "/skills/{skill_id}/save",
     response_model=SavedSkillResponse,
@@ -186,4 +172,5 @@ def create_fork(
     return CommunityService(db).create_fork(
         data.original_skill_id,
         current_user.id,
+        data.forked_skill_id,
     )
