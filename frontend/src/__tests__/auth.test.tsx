@@ -28,7 +28,7 @@ jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
 jest.mock("@/api/skills", () => ({ getSkills: jest.fn() }))
 
 const alice = { id: 1, username: "alice", email: "alice@example.com", created_at: "2026-01-01" }
-const token = { access_token: "abc", token_type: "bearer" }
+const token = { message: "Logged in" }
 
 // The page loads logged out (no cookie yet), then the login sets the cookie
 function loggedOutUntilLogin() {

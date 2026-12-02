@@ -118,7 +118,7 @@ function ProfileOverview({ userId }: { userId: number }) {
     const categoryName = (id: number) => categories.find((c) => c.id === id)?.name
 
     return (
-        <div className="grid gap-8 md:grid-cols-2">
+        <div className="grid items-start gap-8 md:grid-cols-2">
 
             <section className="flex flex-col gap-3">
                 <h2 className="text-xl">Contributions</h2>
