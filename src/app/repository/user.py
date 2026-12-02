@@ -1,6 +1,7 @@
 """Database operations for users."""
 
 from sqlalchemy import or_
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.auth import hash_password
@@ -32,16 +33,48 @@ def create_user(db: Session, username: str, email: str, password: str) -> User:
     return user
 
 
-def update_user(db: Session, user: User, username: str | None, email: str | None) -> User:
+def update_user(
+    db: Session,
+    user: User,
+    username: str | None = None,
+    email: str | None = None,
+    new_password: str | None = None,
+) -> User:
+    """Change the given fields in one transaction. updated_at is set by the
+    model's onupdate when any column actually changes.
+
+    Raises IntegrityError if the username or email was taken by another
+    request between the route's checks and this commit.
+    """
+
     if username:
         user.username = username
     if email:
         user.email = email
-    db.commit()
+    if new_password:
+        user.password_hash = hash_password(new_password)
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise
     db.refresh(user)
     return user
 
 
 def delete_user(db: Session, user: User) -> None:
-    db.delete(user)
-    db.commit()
+    """Delete the user and everything they own in one transaction.
+
+    The ORM cascades on User remove their skills, comments, ratings, saved
+    skills, versions, and fork records. Deleting their skills also removes
+    other users' comments, ratings, saves, and fork records on those skills,
+    and sets parent_skill_id to NULL on copies other users forked from them.
+    If anything fails, nothing is deleted.
+    """
+
+    try:
+        db.delete(user)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise

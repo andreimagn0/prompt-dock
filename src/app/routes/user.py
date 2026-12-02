@@ -1,8 +1,10 @@
+import logging
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.auth import verify_password
+from app.core.auth import clear_login_cookie, verify_password
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
@@ -12,6 +14,7 @@ from app.schemas.skill import SkillList
 from app.schemas.user import UserPublic, UserResponse, UserUpdate
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # GET / PUT / DELETE /api/users/me: view, update, or delete your own profile (needs a token)
 
@@ -37,15 +40,34 @@ def update_profile(
     if data.email and data.email != current_user.email and user_repo.email_taken(db, data.email):
         raise HTTPException(status_code=409, detail="Email already taken")
 
-    return user_repo.update_user(db, current_user, data.username, data.email)
+    # Existing tokens stay valid until they expire after a password change.
+    try:
+        return user_repo.update_user(
+            db, current_user, data.username, data.email, data.new_password
+        )
+    except IntegrityError:
+        # another request took the username or email after the checks above
+        raise HTTPException(status_code=409, detail="Username or email already taken")
 
 @router.delete("/users/me")
 def delete_profile(
+    response: Response,
     current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_db)],    
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
 
-    user_repo.delete_user(db, current_user)
+    user_id = current_user.id
+    try:
+        user_repo.delete_user(db, current_user)
+    except SQLAlchemyError as exc:
+        # The repository rolled back, so nothing was deleted. Log the error
+        # type only; the client gets a generic message.
+        logger.error("Account deletion failed for user %s: %s", user_id, type(exc).__name__)
+        raise HTTPException(status_code=500, detail="Could not delete account. Please try again.")
+
+    # The JWT now points at a user that no longer exists, so it fails with 401.
+    # Also clear the login cookie so the browser drops it.
+    clear_login_cookie(response)
     return {"message": "Account deleted successfully"}
 
 # GET /api/users/{id}: public profile, no email shown

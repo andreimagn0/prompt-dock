@@ -28,7 +28,7 @@ jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
 jest.mock("@/api/skills", () => ({ getSkills: jest.fn() }))
 
 const alice = { id: 1, username: "alice", email: "alice@example.com", created_at: "2026-01-01" }
-const token = { access_token: "abc", token_type: "bearer" }
+const token = { message: "Logged in" }
 
 // The page loads logged out (no cookie yet), then the login sets the cookie
 function loggedOutUntilLogin() {
@@ -97,6 +97,7 @@ describe("AuthProvider", () => {
         renderWithAuth(<Navbar />)
 
         fireEvent.click((await screen.findAllByRole("button", { name: "Logout" }))[0])
+        fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
 
         expect((await screen.findAllByRole("link", { name: "Log in" })).length).toBeGreaterThan(0)
         expect(screen.queryByRole("link", { name: "alice" })).toBeNull()
@@ -232,6 +233,15 @@ describe("RegisterPage", () => {
         expect((await screen.findByRole("alert")).textContent).toBe("Passwords do not match")
         expect(register).not.toHaveBeenCalled()
         expect(login).not.toHaveBeenCalled()
+    })
+
+    it("requires a password of 8 to 128 characters, like the backend", () => {
+        renderWithAuth(<RegisterPage />)
+
+        const password = screen.getByLabelText<HTMLInputElement>("Password")
+        expect(password.minLength).toBe(8)
+        expect(password.maxLength).toBe(128)
+        expect(password.required).toBe(true)
     })
 
     it("shows the backend error when registration fails", async () => {

@@ -1,0 +1,46 @@
+# Reverse proxy for the Docker Compose stack.
+#
+#   https://SITE_ADDRESS/api/*  -> FastAPI (api:8000)
+#   https://SITE_ADDRESS/docs   -> FastAPI interactive docs
+#   https://SITE_ADDRESS/*      -> Next.js (web:3000)
+#   http://SITE_ADDRESS/*       -> 308 redirect to https://
+#
+# Local development (the defaults): SITE_ADDRESS=localhost, CADDY_TLS=internal.
+# Caddy signs the certificate with its own local CA, so browsers show a
+# warning until you trust that CA. Use curl -k for quick checks.
+#
+# Production: set SITE_ADDRESS to your domain (for example
+# promptdock.example.com) and CADDY_TLS to an email address. Caddy then gets
+# a trusted certificate from Let's Encrypt. Ports 80 and 443 must be public.
+{
+	# Caddy runs in a container, so it cannot add its CA to your machine's
+	# trust store. The README explains how to trust it manually.
+	skip_install_trust
+}
+
+{$SITE_ADDRESS:localhost} {
+	tls {$CADDY_TLS:internal}
+
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# Once production HTTPS is confirmed working, enable HSTS. Leave it off
+		# for localhost: browsers remember it and it affects other local apps.
+		# Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+		-X-Powered-By
+	}
+
+	@api path /api/* /docs /docs/* /redoc /openapi.json
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -54,9 +54,11 @@ export type SkillVersionInput = {
   content: string | null
 }
 
+// send only original_skill_id and the server makes the copy;
+// forked_skill_id links a skill the user already owns instead
 export type ForkInput = {
   original_skill_id: number
-  forked_skill_id: number
+  forked_skill_id?: number
 }
 
 export type Fork = {
@@ -77,6 +79,12 @@ export const saveSkill = (skillId: number) =>
 
 export const unsaveSkill = (skillId: number) =>
   api.delete(`/community/skills/${skillId}/save`)
+
+// the logged-in user's own rating, or null if they haven't rated the skill
+export const getMyRating = (skillId: number) =>
+  api
+    .get<Rating | null>(`/community/skills/${skillId}/rating`)
+    .then((r) => r.data)
 
 export const rateSkill = (skillId: number, data: RatingInput) =>
   api

@@ -8,8 +8,7 @@ export type User = {
 }
 
 export type Token = {
-    access_token: string;
-    token_type: string;
+    message: string;
 }
 
 export const register = (data: {username: string; email: string; password: string}) => 

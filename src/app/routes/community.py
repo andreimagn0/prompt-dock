@@ -61,6 +61,19 @@ def delete_comment(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+# returns null (200) when the user hasn't rated the skill yet
+@router.get(
+    "/skills/{skill_id}/rating",
+    response_model=RatingResponse | None,
+)
+def get_my_rating(
+    skill_id: int,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    return CommunityService(db).get_my_rating(skill_id, current_user.id)
+
+
 @router.put(
     "/skills/{skill_id}/rating",
     response_model=RatingResponse,
@@ -172,6 +185,5 @@ def create_fork(
 ):
     return CommunityService(db).create_fork(
         data.original_skill_id,
-        data.forked_skill_id,
         current_user.id,
     )

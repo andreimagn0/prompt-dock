@@ -4,7 +4,8 @@ from collections.abc import Generator
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.v1.routes import api_router
@@ -358,7 +359,7 @@ def test_non_owner_cannot_create_skill_version(
     assert response.status_code == 403
 
 
-def test_fork_private_skill_is_forbidden(
+def test_linking_fork_of_another_users_private_skill_is_not_found(
     client: TestClient, session: Session
 ) -> None:
     owner = make_user(session, "andrei")
@@ -376,7 +377,8 @@ def test_fork_private_skill_is_forbidden(
         headers=auth(other),
     )
 
-    assert response.status_code == 403
+    # same as GET /skills/{id}: someone else's private skill looks missing
+    assert response.status_code == 404
 
 
 def test_delete_account_with_comments_ratings_and_saves(
@@ -496,6 +498,7 @@ def test_list_forks_for_skill(client: TestClient, session: Session) -> None:
         f"/community/skills/{original.id}/forks",
         headers=auth(original_owner),
     )
+    assert linked.status_code == 201
 
     assert response.status_code == 200
     assert len(response.json()) == 1
