@@ -5,8 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.auth import clear_login_cookie, create_access_token, verify_password
-from app.core.settings import settings
+from app.core.auth import clear_login_cookie, set_login_cookie, verify_password
 from app.repository import user as user_repo
 
 from app.schemas.user import UserResponse, UserRegister, UserLogin
@@ -59,16 +58,7 @@ def login(
         raise HTTPException(status_code=401, detail="Incorrect username/email or password")
 
     failed_logins.pop(key, None)
-
-    token = create_access_token(user.id)
-    response.set_cookie(
-        key="access_token", 
-        value=token,
-        httponly=True,
-        samesite="lax",
-        secure=settings.secure_cookies,
-        max_age=settings.access_token_expire_minutes * 60,
-    )
+    set_login_cookie(response, user.id)
 
     return {"message": "Logged in"}
 

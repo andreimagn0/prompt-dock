@@ -1,5 +1,7 @@
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from "axios"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { AuthProvider } from "@/context/AuthContext"
+import api from "@/api/api"
 import { getMe, login, logout, register, type Token, type User } from "@/api/auth"
 import { getCategories } from "@/api/categories"
 import { getSkills } from "@/api/skills"
@@ -102,6 +104,21 @@ describe("AuthProvider", () => {
         expect((await screen.findAllByRole("link", { name: "Log in" })).length).toBeGreaterThan(0)
         expect(screen.queryByRole("link", { name: "alice" })).toBeNull()
         expect(logout).toHaveBeenCalledTimes(1)
+    })
+
+    it("logs out and goes to /login when the session expires", async () => {
+        jest.mocked(getMe).mockResolvedValue(alice)
+        renderWithAuth(<Navbar />)
+        await screen.findAllByRole("link", { name: "alice" })
+
+        const expired: AxiosAdapter = async (config) => {
+            const response = { status: 401, statusText: "", data: { detail: "Invalid or expired token" }, headers: {}, config } as AxiosResponse
+            throw new AxiosError("Request failed", "ERR_BAD_REQUEST", config, null, response)
+        }
+        await act(() => api.get("/saved-skills", { baseURL: "http://api.test", adapter: expired }).catch(() => {}))
+
+        expect((await screen.findAllByRole("link", { name: "Log in" })).length).toBeGreaterThan(0)
+        expect(mockReplace).toHaveBeenCalledWith("/login")
     })
 })
 

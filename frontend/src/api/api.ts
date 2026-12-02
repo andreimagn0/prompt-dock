@@ -17,6 +17,22 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// AuthContext sets this while someone is logged in
+let onSessionExpired: (() => void) | null = null
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  onSessionExpired = handler
+}
+
+// The backend sends this exact message when the login cookie is missing or
+// expired. Other 401s, like a wrong password, must not log the user out.
+api.interceptors.response.use(undefined, (error) => {
+  if (axios.isAxiosError(error) && error.response?.data?.detail === "Invalid or expired token") {
+    onSessionExpired?.()
+  }
+  return Promise.reject(error)
+})
+
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) return "Can't reach the server."

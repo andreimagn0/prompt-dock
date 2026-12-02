@@ -1,5 +1,9 @@
+from datetime import datetime, timedelta, timezone
+
+import jwt
 from fastapi.testclient import TestClient
 
+from app.core.settings import settings
 from app.main import app
 
 API = "/api/v1/auth"
@@ -131,3 +135,45 @@ def test_lockout_does_not_block_other_ip_addresses(client):
     other_network = TestClient(app, client=("10.0.0.2", 50000))
     allowed = other_network.post(f"{API}/login", json={"identifier": "jay", "password": "secret123"})
     assert allowed.status_code == 200
+
+
+def old_token(user_id: int, minutes_left: int) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(minutes=minutes_left)
+    return jwt.encode({"sub": str(user_id), "exp": expire}, settings.secret_key, algorithm=settings.algorithm)
+
+
+def test_fresh_login_cookie_is_not_renewed(client):
+    client.post(f"{API}/register", json=NEW_USER)
+    client.post(f"{API}/login", json=LOGIN)
+
+    response = client.get("/api/v1/users/me")
+
+    assert "set-cookie" not in response.headers
+
+
+def test_old_login_cookie_is_renewed(client):
+    user_id = client.post(f"{API}/register", json=NEW_USER).json()["id"]
+    client.cookies.set("access_token", old_token(user_id, minutes_left=5))
+
+    response = client.get("/api/v1/users/me")
+
+    assert response.status_code == 200
+    assert "access_token=" in response.headers["set-cookie"]
+    assert "HttpOnly" in response.headers["set-cookie"]
+
+
+def test_bearer_token_does_not_get_a_cookie(client):
+    user_id = client.post(f"{API}/register", json=NEW_USER).json()["id"]
+    headers = {"Authorization": f"Bearer {old_token(user_id, minutes_left=5)}"}
+
+    response = client.get("/api/v1/users/me", headers=headers)
+
+    assert response.status_code == 200
+    assert "set-cookie" not in response.headers
+
+
+def test_expired_login_cookie_is_rejected(client):
+    user_id = client.post(f"{API}/register", json=NEW_USER).json()["id"]
+    client.cookies.set("access_token", old_token(user_id, minutes_left=-1))
+
+    assert client.get("/api/v1/users/me").status_code == 401
