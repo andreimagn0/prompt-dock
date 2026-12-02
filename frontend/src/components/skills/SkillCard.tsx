@@ -35,21 +35,26 @@ export function SkillCard({ skill, categoryName }: Props) {
         <CardDescription className="line-clamp-3">
           {skill.description}
         </CardDescription>
+        <p className="text-sm text-muted-foreground">
+          by @{skill.author.username}
+        </p>
       </CardHeader>
       <CardContent className="mt-auto flex-row flex-wrap items-center gap-2">
         <Badge variant="secondary">
           {categoryName ?? `Category #${skill.category_id}`}
         </Badge>
-        {skill.average_rating !== null && (
-          <span className="flex items-center gap-1 text-muted-foreground">
-            <StarIcon className="size-4" aria-hidden="true" />
+        <span className="flex items-center gap-1 text-sm text-muted-foreground">
+          <StarIcon className="size-4" aria-hidden="true" />
+          {skill.average_rating === null ? (
+            "No ratings yet"
+          ) : (
             <span>
               <span className="sr-only">Average rating: </span>
               {skill.average_rating.toFixed(1)}
               <span className="sr-only"> out of 5</span>
             </span>
-          </span>
-        )}
+          )}
+        </span>
       </CardContent>
     </Card>
   )

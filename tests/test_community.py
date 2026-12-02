@@ -1051,6 +1051,8 @@ def test_list_forks_for_skill(client: TestClient, session: Session) -> None:
     assert fork_data["title"] == forked.title
     assert fork_data["author"]["id"] == fork_owner.id
     assert fork_data["author"]["username"] == fork_owner.username
+    assert fork_data["content"] == forked.content
+    assert fork_data["description"] == forked.description
 
 
 def test_list_forks_returns_empty_list(

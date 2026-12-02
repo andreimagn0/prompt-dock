@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
@@ -10,12 +9,14 @@ import { getSkill, type Skill } from "@/api/skills"
 import {
   createFork,
   createVersion,
+  getForks,
   getMyRating,
   getSavedSkills,
   getVersions,
   rateSkill,
   saveSkill,
   unsaveSkill,
+  type ForkedSkill,
   type SkillVersion,
 } from "@/api/community"
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,8 @@ import { SkillComments } from "./SkillComments"
 
 type Props = {
   skill: Skill
+  children: ReactNode // the skill content, shown first in the main column
+  details: ReactNode // version and dates, shown in the side column
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
@@ -32,12 +35,13 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
 }
 
-export function SkillCommunity({ skill }: Props) {
+export function SkillCommunity({ skill, children, details }: Props) {
   const { user } = useAuth()
   const router = useRouter()
 
   const [average, setAverage] = useState(skill.average_rating)
   const [rating, setRating] = useState(0)
+  const [myRating, setMyRating] = useState(0) // what the server has saved
   const [ratingPending, setRatingPending] = useState(false)
   const [ratingMessage, setRatingMessage] = useState("")
 
@@ -53,6 +57,24 @@ export function SkillCommunity({ skill }: Props) {
 
   const [forkPending, setForkPending] = useState(false)
   const [forkMessage, setForkMessage] = useState("")
+  const [forks, setForks] = useState<ForkedSkill[]>([])
+  const [forksError, setForksError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    getForks(skill.id)
+      .then((data) => {
+        if (active) setForks(data)
+      })
+      .catch(() => {
+        if (active) setForksError(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [skill.id])
 
   useEffect(() => {
     let active = true
@@ -98,7 +120,10 @@ export function SkillCommunity({ skill }: Props) {
 
     getMyRating(skill.id)
       .then((data) => {
-        if (active && data) setRating(data.value)
+        if (active && data) {
+          setRating(data.value)
+          setMyRating(data.value)
+        }
       })
       .catch(() => {
         if (active) setRatingMessage("Unable to load your rating.")
@@ -117,6 +142,7 @@ export function SkillCommunity({ skill }: Props) {
 
     try {
       await rateSkill(skill.id, { value: rating })
+      setMyRating(rating)
       setRatingMessage("Your rating was submitted.")
       const updated = await getSkill(skill.id)
       setAverage(updated.average_rating)
@@ -200,193 +226,249 @@ export function SkillCommunity({ skill }: Props) {
     }
   }
 
+  const isOwner = user?.id === skill.user_id
+
+  // Comments sit below both columns, so on phones the actions come before them
   return (
-    <section className="space-y-8" aria-labelledby="skill-community-heading">
-      <h2 id="skill-community-heading" className="text-lg font-semibold">
-        Community
-      </h2>
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-8">
+        {children}
 
-      <section className="space-y-3 rounded-xl border p-4">
-        <h3 className="font-semibold">Rating</h3>
-        <p className="text-sm text-muted-foreground">
-          Average rating:{" "}
-          {average === null
-            ? "Not rated yet"
-            : `${average.toFixed(1)} out of 5`}
-        </p>
-
-        {user ? (
-          <>
-            <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
-              {[1, 2, 3, 4, 5].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-label={`${value} star${value === 1 ? "" : "s"}`}
-                  aria-pressed={rating === value}
-                  onClick={() => setRating(value)}
-                  className={`rounded p-1 text-2xl ${
-                    rating >= value ? "text-yellow-500" : "text-muted-foreground"
-                  }`}
-                >
-                  {rating >= value ? "★" : "☆"}
-                </button>
-              ))}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={submitRating}
-              disabled={rating < 1 || ratingPending}
-            >
-              {ratingPending ? "Submitting..." : "Submit rating"}
-            </Button>
-          </>
-        ) : (
+        <section className="space-y-3" aria-labelledby="skill-versions-heading">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="skill-versions-heading" className="text-lg font-semibold">
+              Saved versions
+            </h2>
+            {isOwner && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={saveVersion}
+                disabled={versionPending}
+              >
+                {versionPending
+                  ? "Saving..."
+                  : `Save snapshot of version ${skill.current_version}`}
+              </Button>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">
-            Log in to rate this skill.
+            Every edit raises the version number (this skill is on version{" "}
+            {skill.current_version}). Snapshots are copies the owner chose to
+            keep, so you can see how it changed.
           </p>
-        )}
 
-        {ratingMessage && (
-          <p className="text-sm" role="status">
-            {ratingMessage}
-          </p>
-        )}
-      </section>
-
-      <section className="space-y-3 rounded-xl border p-4">
-        <h3 className="font-semibold">Saved skills</h3>
-        {user ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={toggleSave}
-              disabled={savePending}
-            >
-              {savePending
-                ? "Updating..."
-                : saved
-                  ? "Remove from saved skills"
-                  : "Save skill"}
-            </Button>
-            <Link
-              href="/profile"
-              className="ml-2 text-sm text-primary underline underline-offset-4"
-            >
-              View profile
-            </Link>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Log in to save this skill.
-          </p>
-        )}
-        {saveMessage && (
-          <p className="text-sm" role="status">
-            {saveMessage}
-          </p>
-        )}
-      </section>
-
-      <section className="space-y-3 rounded-xl border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-semibold">Version history</h3>
-          {user?.id === skill.user_id && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={saveVersion}
-              disabled={versionPending}
-            >
-              {versionPending ? "Saving..." : "Save current version"}
-            </Button>
+          {versionsLoading && (
+            <p className="text-sm text-muted-foreground">Loading versions...</p>
           )}
-        </div>
 
-        {versionsLoading && (
-          <p className="text-sm text-muted-foreground">Loading versions...</p>
-        )}
+          {versionsError && (
+            <p className="text-sm text-destructive" role="alert">
+              {versionsError}
+            </p>
+          )}
 
-        {versionsError && (
-          <p className="text-sm text-destructive" role="alert">
-            {versionsError}
-          </p>
-        )}
+          {!versionsLoading && !versionsError && versions.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No snapshots saved yet.
+            </p>
+          )}
 
-        {!versionsLoading && !versionsError && versions.length === 0 && (
+          {versions.length > 0 && (
+            <ul className="space-y-3">
+              {versions.map((version) => (
+                <li key={version.id} className="rounded-md bg-muted p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      Version {version.version_number}: {version.title}
+                    </span>
+                    <time className="text-sm text-muted-foreground">
+                      {formatDate(version.created_at)}
+                    </time>
+                  </div>
+                  {version.description && (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {version.description}
+                    </p>
+                  )}
+                  {version.content && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-sm">
+                        View version content
+                      </summary>
+                      <pre className="mt-2 whitespace-pre-wrap break-words rounded-md bg-background p-3 text-sm">
+                        {version.content}
+                      </pre>
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {versionMessage && (
+            <p className="text-sm" role="status">
+              {versionMessage}
+            </p>
+          )}
+        </section>
+      </div>
+
+      <aside className="space-y-4 lg:row-span-2" aria-label="Community">
+        <section className="space-y-3 rounded-xl border p-4">
+          <h3 className="font-semibold">Rating</h3>
           <p className="text-sm text-muted-foreground">
-            No saved versions yet.
+            Average rating:{" "}
+            {average === null
+              ? "Not rated yet"
+              : `${average.toFixed(1)} out of 5`}
           </p>
-        )}
 
-        {versions.length > 0 && (
-          <ul className="space-y-3">
-            {versions.map((version) => (
-              <li key={version.id} className="rounded-md bg-muted p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">
-                    Version {version.version_number}: {version.title}
+          {user ? (
+            <>
+              <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                    aria-pressed={rating === value}
+                    onClick={() => setRating(value)}
+                    className={`rounded p-1 text-2xl ${
+                      rating >= value ? "text-yellow-500" : "text-muted-foreground"
+                    }`}
+                  >
+                    {rating >= value ? "★" : "☆"}
+                  </button>
+                ))}
+              </div>
+              {myRating > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  You rated this {myRating} out of 5.
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={submitRating}
+                disabled={rating < 1 || rating === myRating || ratingPending}
+              >
+                {ratingPending
+                  ? "Submitting..."
+                  : myRating > 0
+                    ? "Update rating"
+                    : "Submit rating"}
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Log in to rate this skill.
+            </p>
+          )}
+
+          {ratingMessage && (
+            <p className="text-sm" role="status">
+              {ratingMessage}
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-3 rounded-xl border p-4">
+          <h3 className="font-semibold">Save and fork</h3>
+          {user ? (
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={toggleSave}
+                disabled={savePending}
+              >
+                {savePending
+                  ? "Updating..."
+                  : saved
+                    ? "Remove from saved skills"
+                    : "Save skill"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={forkSkill}
+                disabled={forkPending}
+              >
+                {forkPending ? "Creating fork..." : "Fork this skill"}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                Saved skills show on your{" "}
+                <Link
+                  href="/profile"
+                  className="text-primary underline underline-offset-4"
+                >
+                  profile
+                </Link>
+                . A fork is your own copy that you can edit.
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Log in to save or fork this skill.
+            </p>
+          )}
+          {saveMessage && (
+            <p className="text-sm" role="status">
+              {saveMessage}
+            </p>
+          )}
+          {forkMessage && (
+            <p className="text-sm" role="status">
+              {forkMessage}
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-3 rounded-xl border p-4">
+          <h3 className="font-semibold">Forks</h3>
+          {forksError ? (
+            <p className="text-sm text-destructive" role="alert">
+              Unable to load forks.
+            </p>
+          ) : forks.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No forks yet.</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {forks.map((fork) => (
+                <li key={fork.id}>
+                  <Link
+                    href={`/skills/${fork.id}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {fork.title}
+                  </Link>
+                  <span className="text-muted-foreground">
+                    {" "}by @{fork.author.username}
                   </span>
-                  <time className="text-sm text-muted-foreground">
-                    {formatDate(version.created_at)}
-                  </time>
-                </div>
-                {version.description && (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {version.description}
-                  </p>
-                )}
-                {version.content && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-sm">
-                      View version content
-                    </summary>
-                    <pre className="mt-2 whitespace-pre-wrap break-words rounded-md bg-background p-3 text-sm">
-                      {version.content}
-                    </pre>
-                  </details>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {forks.length > 0 && (
+            <Link
+              href={`/skills/${skill.id}/forks`}
+              className="block text-sm text-primary underline-offset-4 hover:underline"
+            >
+              Compare all {forks.length} →
+            </Link>
+          )}
+        </section>
 
-        {versionMessage && (
-          <p className="text-sm" role="status">
-            {versionMessage}
-          </p>
-        )}
-      </section>
+        <section className="rounded-xl border p-4">
+          <h3 className="sr-only">Details</h3>
+          {details}
+        </section>
+      </aside>
 
-      <section className="space-y-3 rounded-xl border p-4">
-        <h3 className="font-semibold">Fork skill</h3>
-        <p className="text-sm text-muted-foreground">
-          Create your own copy of this skill that you can edit independently.
-        </p>
-        {user ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={forkSkill}
-            disabled={forkPending}
-          >
-            {forkPending ? "Creating fork..." : "Fork this skill"}
-          </Button>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Log in to fork this skill.
-          </p>
-        )}
-        {forkMessage && (
-          <p className="text-sm" role="status">
-            {forkMessage}
-          </p>
-        )}
-      </section>
-
-      <SkillComments skillId={skill.id} />
-    </section>
+      <div className="min-w-0">
+        <SkillComments skillId={skill.id} />
+      </div>
+    </div>
   )
 }

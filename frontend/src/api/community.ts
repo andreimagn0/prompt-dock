@@ -104,6 +104,22 @@ export const createVersion = (skillId: number, data: SkillVersionInput) =>
 export const createFork = (data: ForkInput) =>
   api.post<Fork>("/community/forks", data).then((r) => r.data)
 
+// forks of a skill that the current visitor is allowed to see
+export type ForkedSkill = {
+  id: number
+  title: string
+  description: string
+  content: string
+  average_rating: number | null
+  created_at: string
+  author: { id: number; username: string }
+}
+
+export const getForks = (skillId: number) =>
+  api
+    .get<ForkedSkill[]>(`/community/skills/${skillId}/forks`)
+    .then((r) => r.data)
+
 export const getComments = (skillId: number) =>
   api
     .get<Comment[]>(`/community/skills/${skillId}/comments`)

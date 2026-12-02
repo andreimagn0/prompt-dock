@@ -39,7 +39,7 @@ const alice = { id: 1, username: "alice", email: "alice@example.com", created_at
 
 const budgetSkill: Skill = {
     id: 1, title: "Budget my month", description: "Builds a budget", content: "...",
-    current_version: 1, parent_skill_id: null, user_id: 1, category_id: 3,
+    current_version: 1, parent_skill_id: null, user_id: 1, author: { id: 1, username: "alice" }, category_id: 3,
     is_public: true, average_rating: null, created_at: "2026-01-01", updated_at: "2026-01-01",
 }
 

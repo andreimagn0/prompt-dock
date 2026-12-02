@@ -65,6 +65,10 @@ class ForkedSkillResponse(BaseModel):
 
     id: int
     title: str
+    description: str
+    content: str
+    average_rating: float | None = None
+    created_at: datetime
     author: UserPublic = Field(validation_alias="user")
 
 

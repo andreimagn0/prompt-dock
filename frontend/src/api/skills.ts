@@ -8,6 +8,7 @@ export type Skill = {
   current_version: number
   parent_skill_id: number | null
   user_id: number
+  author: { id: number; username: string }
   category_id: number
   is_public: boolean
   average_rating: number | null
