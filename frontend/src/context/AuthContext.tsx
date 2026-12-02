@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { setSessionExpiredHandler } from '@/api/api'
+import { currentLoginHref } from '@/lib/loginRedirect'
 import { getMe, login as loginRequest, logout as logoutRequest, type User } from '@/api/auth'
 
 type AuthContextType = {
@@ -33,11 +34,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // If the session runs out while logged in, log out and go to the login page
     useEffect(() => {
         if (!user) return
-        setSessionExpiredHandler(() => {
+        setSessionExpiredHandler((duringSave) => {
+            if (duringSave) {
+                toast.error("Your session expired. Log in again in a new tab, then save.", {
+                    id: "session-expired",
+                    action: { label: "Log in", onClick: () => window.open("/login", "_blank") },
+                })
+                return
+            }
             setSessionExpiredHandler(null) // only once, even if several requests fail
             setUser(null)
             toast.error("Your session expired. Please log in again.")
-            router.replace("/login")
+            router.replace(currentLoginHref())
         })
         return () => setSessionExpiredHandler(null)
     }, [user, router])

@@ -92,6 +92,17 @@ describe("api response interceptor", () => {
             .rejects.toThrow()
 
         expect(handler).toHaveBeenCalledTimes(1)
+        expect(handler).toHaveBeenCalledWith(false)
+    })
+
+    it("tells the handler when the expired request was a save", async () => {
+        const handler = jest.fn()
+        setSessionExpiredHandler(handler)
+
+        await expect(api.put("/skills/1", {}, { baseURL: "http://api.test", adapter: failWith(401, "Invalid or expired token") }))
+            .rejects.toThrow()
+
+        expect(handler).toHaveBeenCalledWith(true)
     })
 
     it("ignores other errors, like a wrong password", async () => {
