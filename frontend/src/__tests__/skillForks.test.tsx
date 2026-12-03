@@ -1,0 +1,84 @@
+import { fireEvent, render, screen } from "@testing-library/react"
+import { AuthProvider } from "@/context/AuthContext"
+import { getMe } from "@/api/auth"
+import { getSkill, type Skill } from "@/api/skills"
+import { getForks, type ForkedSkill } from "@/api/community"
+import { getCategories } from "@/api/categories"
+import { SkillForks } from "@/components/skills/SkillForks"
+
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => "/",
+}))
+jest.mock("@/api/auth", () => ({ login: jest.fn(), getMe: jest.fn() }))
+jest.mock("@/api/skills", () => ({ getSkill: jest.fn() }))
+jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
+jest.mock("@/api/community", () => ({ getForks: jest.fn(), createFork: jest.fn() }))
+
+const original: Skill = {
+  id: 7,
+  title: "Cold email rewriter",
+  description: "Rewrites cold emails",
+  content: "Original prompt",
+  current_version: 1,
+  parent_skill_id: null,
+  user_id: 1,
+  author: { id: 1, username: "jay" },
+  category_id: 2,
+  is_public: true,
+  average_rating: null,
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+}
+
+const fork = (id: number, username: string, rating: number | null): ForkedSkill => ({
+  id,
+  title: `Fork ${id}`,
+  description: `by ${username}`,
+  content: `${username}'s prompt`,
+  average_rating: rating,
+  created_at: `2026-02-0${id - 10}T00:00:00Z`,
+  author: { id, username },
+})
+
+beforeEach(() => {
+  jest.mocked(getMe).mockRejectedValue(new Error("Not logged in"))
+  jest.mocked(getSkill).mockResolvedValue(original)
+  jest.mocked(getCategories).mockResolvedValue([{ id: 2, name: "Sales", description: null }])
+  jest.mocked(getForks).mockResolvedValue([fork(11, "kai", 4.5), fork(12, "sam", 4.8)])
+})
+
+function renderForks() {
+  render(
+    <AuthProvider>
+      <SkillForks skillId={7} />
+    </AuthProvider>
+  )
+}
+
+it("compares the top rated fork with the original", async () => {
+  renderForks()
+
+  expect(await screen.findByRole("heading", { level: 1, name: "2 forks" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: "Original (@jay) vs @sam’s fork" })).toBeTruthy()
+  expect(screen.getByText("Original prompt")).toBeTruthy()
+  expect(screen.getByText("sam's prompt")).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Open fork" }).getAttribute("href")).toBe("/skills/12")
+})
+
+it("switches the comparison when another fork is picked", async () => {
+  renderForks()
+
+  fireEvent.click(await screen.findByRole("button", { name: /@kai/ }))
+
+  expect(screen.getByRole("heading", { name: "Original (@jay) vs @kai’s fork" })).toBeTruthy()
+  expect(screen.getByText("kai's prompt")).toBeTruthy()
+})
+
+it("says when there are no forks", async () => {
+  jest.mocked(getForks).mockResolvedValue([])
+  renderForks()
+
+  expect(await screen.findByRole("heading", { level: 1, name: "0 forks" })).toBeTruthy()
+  expect(screen.getByText(/Nobody has forked/)).toBeTruthy()
+})

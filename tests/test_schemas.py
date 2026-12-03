@@ -17,6 +17,7 @@ SKILL_KEYS = {
     "current_version",
     "parent_skill_id",
     "user_id",
+    "author",
     "category_id",
     "is_public",
     "average_rating",
@@ -31,6 +32,7 @@ def make_skill() -> Skill:
         username="andrei",
         email="andrei@example.com",
         password_hash="hashed",
+        created_at=NOW,
     )
     return Skill(
         id=1,
@@ -97,6 +99,7 @@ def test_skill_response_excludes_private_fields() -> None:
 
     assert set(data) == SKILL_KEYS
     assert data["average_rating"] is None
+    assert data["author"]["username"] == "andrei"
     assert "andrei@example.com" not in str(data)
     assert "hashed" not in str(data)
 

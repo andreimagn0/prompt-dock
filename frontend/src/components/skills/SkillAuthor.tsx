@@ -1,38 +1,17 @@
-"use client"
-
-import { useEffect, useState } from "react"
 import Link from "next/link"
-import { getUser } from "@/api/users"
+import type { Skill } from "@/api/skills"
 
-type Props = { userId: number }
+type Props = { author: Skill["author"] }
 
-// Byline linking to the owner's public profile. Falls back to the user ID if
-// the profile can't be loaded so the link still works.
-export function SkillAuthor({ userId }: Props) {
-  const [username, setUsername] = useState<string | null>(null)
-
-  useEffect(() => {
-    let active = true
-    getUser(String(userId))
-      .then((owner) => {
-        if (active) setUsername(owner.username)
-      })
-      .catch(() => {
-        // Keep the fallback label
-      })
-    return () => {
-      active = false
-    }
-  }, [userId])
-
+export function SkillAuthor({ author }: Props) {
   return (
     <p className="text-sm text-muted-foreground">
       By{" "}
       <Link
-        href={`/users/${userId}`}
+        href={`/users/${author.id}`}
         className="font-medium text-foreground underline-offset-4 hover:underline"
       >
-        {username ? `@${username}` : `User #${userId}`}
+        @{author.username}
       </Link>
     </p>
   )

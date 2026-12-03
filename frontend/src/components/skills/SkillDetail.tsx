@@ -16,6 +16,7 @@ import { BackToSkills } from "./BackToSkills"
 import { DeleteSkillButton } from "./DeleteSkillButton"
 import { SkillNotFound } from "./SkillNotFound"
 import { CategoryName } from "./CategoryName"
+import { ForkedFrom } from "./ForkedFrom"
 import { SkillAuthor } from "./SkillAuthor"
 import { SkillCommunity } from "./SkillCommunity"
 
@@ -95,7 +96,10 @@ export function SkillDetail({ skillId }: Props) {
               <p className="break-words text-muted-foreground">
                 {skill.description}
               </p>
-              <SkillAuthor userId={skill.user_id} />
+              <SkillAuthor author={skill.author} />
+              {skill.parent_skill_id !== null && (
+                <ForkedFrom originalId={skill.parent_skill_id} />
+              )}
 
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Badge
@@ -129,49 +133,57 @@ export function SkillDetail({ skillId }: Props) {
                   <DeleteSkillButton
                     skillId={skill.id}
                     skillTitle={skill.title}
+                    redirectTo={
+                      skill.parent_skill_id !== null
+                        ? `/skills/${skill.parent_skill_id}/forks`
+                        : undefined
+                    }
                   />
                 </div>
               )}
             </header>
 
-            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="text-muted-foreground">Version</dt>
-                <dd>{skill.current_version}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Created</dt>
-                <dd>
-                  <time dateTime={skill.created_at}>
-                    {formatDate(skill.created_at)}
-                  </time>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Last updated</dt>
-                <dd>
-                  <time dateTime={skill.updated_at}>
-                    {formatDate(skill.updated_at)}
-                  </time>
-                </dd>
-              </div>
-            </dl>
-
             <Separator />
 
-            <section
-              className="space-y-3"
-              aria-labelledby="skill-content-heading"
+            <SkillCommunity
+              skill={skill}
+              details={
+                <dl className="grid grid-cols-3 gap-x-4 gap-y-2 text-sm lg:grid-cols-1">
+                  <div>
+                    <dt className="text-muted-foreground">Current version</dt>
+                    <dd>{skill.current_version}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Created</dt>
+                    <dd>
+                      <time dateTime={skill.created_at}>
+                        {formatDate(skill.created_at)}
+                      </time>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Last updated</dt>
+                    <dd>
+                      <time dateTime={skill.updated_at}>
+                        {formatDate(skill.updated_at)}
+                      </time>
+                    </dd>
+                  </div>
+                </dl>
+              }
             >
-              <h2 id="skill-content-heading" className="text-lg font-semibold">
-                Skill content
-              </h2>
-              <pre className="rounded-xl bg-muted p-4 font-mono text-sm break-words whitespace-pre-wrap">
-                {skill.content}
-              </pre>
-            </section>
-
-            <SkillCommunity skill={skill} />
+              <section
+                className="space-y-3"
+                aria-labelledby="skill-content-heading"
+              >
+                <h2 id="skill-content-heading" className="text-lg font-semibold">
+                  Skill content
+                </h2>
+                <pre className="rounded-xl bg-muted p-4 font-mono text-sm break-words whitespace-pre-wrap">
+                  {skill.content}
+                </pre>
+              </section>
+            </SkillCommunity>
           </>
         )}
       </div>

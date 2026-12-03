@@ -2,22 +2,24 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios"
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe } from "@/api/auth"
-import { getSkill, type Skill } from "@/api/skills"
-import { createFork, getMyRating, rateSkill } from "@/api/community"
+import { deleteSkill, getSkill, type Skill } from "@/api/skills"
+import { createFork, createVersion, getForks, getMyRating, getVersions, rateSkill } from "@/api/community"
 import { getUser } from "@/api/users"
 import { getCategories } from "@/api/categories"
 import { SkillDetail } from "@/components/skills/SkillDetail"
 
 const mockPush = jest.fn()
+const mockReplace = jest.fn()
 
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   usePathname: () => "/",
 }))
 
 jest.mock("@/api/auth", () => ({ login: jest.fn(), getMe: jest.fn() }))
 jest.mock("@/api/skills", () => ({
   getSkill: jest.fn(),
+  deleteSkill: jest.fn(),
 }))
 jest.mock("@/api/users", () => ({ getUser: jest.fn() }))
 jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
@@ -29,6 +31,7 @@ jest.mock("@/api/community", () => ({
   rateSkill: jest.fn(),
   getMyRating: jest.fn().mockResolvedValue(null),
   getVersions: jest.fn().mockResolvedValue([]),
+  getForks: jest.fn().mockResolvedValue([]),
   createVersion: jest.fn(),
   createFork: jest.fn(),
   getComments: jest.fn().mockResolvedValue([]),
@@ -45,6 +48,7 @@ const skill: Skill = {
   current_version: 3,
   parent_skill_id: null,
   user_id: 1,
+  author: { id: 1, username: "alice" },
   category_id: 2,
   is_public: true,
   average_rating: null,
@@ -132,7 +136,6 @@ describe("SkillDetail", () => {
     const owner = await screen.findByRole("link", { name: "@alice" })
 
     expect(owner.getAttribute("href")).toBe("/users/1")
-    expect(getUser).toHaveBeenCalledWith("1")
   })
 
   it("shows the category name and links back to the category", async () => {
@@ -145,16 +148,13 @@ describe("SkillDetail", () => {
     expect(category.getAttribute("href")).toBe("/categories/2")
   })
 
-  it("falls back to IDs when the owner and category can't be loaded", async () => {
-    jest.mocked(getUser).mockRejectedValue(httpError(500))
+  it("falls back to the ID when the category can't be loaded", async () => {
     jest.mocked(getCategories).mockRejectedValue(httpError(500))
 
     renderDetail()
 
-    const owner = await screen.findByRole("link", { name: "User #1" })
-    const category = screen.getByRole("link", { name: "Category #2" })
+    const category = await screen.findByRole("link", { name: "Category #2" })
 
-    expect(owner.getAttribute("href")).toBe("/users/1")
     expect(category.getAttribute("href")).toBe("/categories/2")
   })
 
@@ -177,25 +177,137 @@ describe("SkillDetail", () => {
   it("shows the community features", async () => {
     renderDetail()
 
-    const community = await screen.findByRole("region", {
+    const community = await screen.findByRole("complementary", {
       name: "Community",
     })
 
-    for (const name of [
-      "Rating",
-      "Saved skills",
-      "Version history",
-      "Fork skill",
-      "Comments",
-    ]) {
+    for (const name of ["Rating", "Save and fork", "Forks"]) {
       expect(
-        within(community).getByRole("heading", {
-          level: 3,
-          name,
-        })
+        within(community).getByRole("heading", { level: 2, name })
       ).toBeTruthy()
     }
+    for (const name of ["Skill content", "Saved versions", "Comments"]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy()
+    }
   })
+
+  it("lists the skill's forks with their authors", async () => {
+    jest.mocked(getForks).mockResolvedValueOnce([
+      {
+        id: 12,
+        title: "Budget my month (Fork)",
+        description: "Tweaked",
+        content: "x",
+        average_rating: null,
+        created_at: "2026-03-01T00:00:00Z",
+        author: { id: 2, username: "bob" },
+      },
+    ])
+
+    renderDetail()
+
+    const fork = await screen.findByRole("link", { name: "Budget my month (Fork)" })
+    expect(fork.getAttribute("href")).toBe("/skills/12")
+    expect(screen.getByText(/by @bob/)).toBeTruthy()
+    expect(
+      screen.getByRole("link", { name: "Compare all 1 →" }).getAttribute("href")
+    ).toBe("/skills/7/forks")
+  })
+
+  it("links a fork back to its original", async () => {
+    jest.mocked(getSkill)
+      .mockResolvedValueOnce({ ...skill, id: 12, title: "My copy", parent_skill_id: 7 })
+      .mockResolvedValueOnce(skill)
+
+    renderDetail()
+
+    const original = await screen.findByRole("link", { name: "Budget my month" })
+    expect(original.getAttribute("href")).toBe("/skills/7")
+    expect(screen.getByText(/Forked from/)).toBeTruthy()
+  })
+
+  it("doesn't link to an original that can't be loaded", async () => {
+    jest.mocked(getSkill)
+      .mockResolvedValueOnce({ ...skill, id: 12, title: "My copy", parent_skill_id: 7 })
+      .mockRejectedValueOnce(httpError(404))
+
+    renderDetail()
+
+    await waitFor(() =>
+      expect(screen.getByText("the original skill").closest("a")).toBeNull()
+    )
+  })
+
+  it("goes to the original's forks after deleting your fork", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(getSkill).mockResolvedValue({ ...skill, id: 12, parent_skill_id: 7 })
+    jest.mocked(deleteSkill).mockResolvedValue({ message: "Skill deleted" })
+
+    renderDetail()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete skill" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }))
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/skills/7/forks"))
+  })
+
+  it("explains the current version when no snapshots are saved", async () => {
+    renderDetail()
+
+    expect(await screen.findByText("No snapshots saved yet.")).toBeTruthy()
+    expect(screen.getByText(/this skill is on version 3/)).toBeTruthy()
+  })
+
+  it("stops the owner from saving the same snapshot twice", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(createVersion).mockResolvedValueOnce({
+      id: 9,
+      skill_id: 7,
+      version_number: 3,
+      title: skill.title,
+      description: skill.description,
+      content: skill.content,
+      created_by: 1,
+      created_at: "2026-03-01T00:00:00Z",
+    })
+
+    renderDetail()
+    await screen.findByText("No snapshots saved yet.")
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save snapshot of version 3" })
+    )
+
+    const saved = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Version 3 saved",
+    })
+    expect(saved.disabled).toBe(true)
+    expect(createVersion).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the current snapshot as already saved", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(getVersions).mockResolvedValueOnce([
+      {
+        id: 9,
+        skill_id: 7,
+        version_number: 3,
+        title: skill.title,
+        description: null,
+        content: null,
+        created_by: 1,
+        created_at: "2026-03-01T00:00:00Z",
+      },
+    ])
+
+    renderDetail()
+
+    const saved = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Version 3 saved",
+    })
+    expect(saved.disabled).toBe(true)
+  })
+
 it("allows a logged-in user to submit a rating", async () => {
   jest.mocked(getMe).mockResolvedValue(loggedInUser)
 
@@ -239,6 +351,8 @@ it("shows the logged-in user's existing rating", async () => {
   ).toBeTruthy()
 
   expect(getMyRating).toHaveBeenCalledWith(7)
+  expect(screen.getByText("You rated this 4 out of 5.")).toBeTruthy()
+  expect(screen.getByRole("button", { name: "Update rating" })).toBeTruthy()
 })
 
 it("forks in one request and opens the new copy", async () => {

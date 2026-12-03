@@ -1,7 +1,7 @@
 from collections.abc import Generator
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import Base
@@ -14,7 +14,7 @@ from app.repository.skill import (
     list_public_skills,
     update_skill,
 )
-from app.schemas.skill import SkillCreate, SkillUpdate
+from app.schemas.skill import SkillCreate, SkillResponse, SkillUpdate
 
 
 @pytest.fixture
@@ -192,3 +192,26 @@ def test_delete_skill_keeps_forks(session: Session) -> None:
 
     assert get_skill(session, original.id) is None
     assert get_skill(session, fork.id).parent_skill_id is None
+
+
+def test_list_public_skills_loads_authors_and_ratings_together(session: Session) -> None:
+    category = make_category(session)
+    for name in ("ana", "ben", "cai", "dee"):
+        new_skill(session, make_user(session, name), category, title=f"{name} skill")
+    session.expire_all()
+
+    statements = []
+    engine = session.get_bind()
+
+    def record(conn, cursor, statement, *args) -> None:
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        skills, _ = list_public_skills(session)
+        data = [SkillResponse.model_validate(skill).model_dump() for skill in skills]
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert {item["author"]["username"] for item in data} == {"ana", "ben", "cai", "dee"}
+    assert len(statements) == 4

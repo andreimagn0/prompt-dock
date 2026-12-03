@@ -63,6 +63,7 @@ const aliceSkill: Skill = {
   current_version: 1,
   parent_skill_id: null,
   user_id: alice.id,
+  author: { id: alice.id, username: alice.username },
   category_id: 2,
   is_public: true,
   average_rating: null,

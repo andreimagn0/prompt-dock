@@ -64,7 +64,7 @@ class CommunityRepository:
 
         statement = (
             select(Skill)
-            .options(selectinload(Skill.user))
+            .options(selectinload(Skill.user), selectinload(Skill.ratings))
             .where(Skill.parent_skill_id == original_skill_id)
             .order_by(Skill.created_at.desc())
         )

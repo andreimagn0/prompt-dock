@@ -183,7 +183,7 @@ export function SkillComments({ skillId }: Props) {
 
   return (
     <section className="space-y-4">
-      <h3 className="text-lg font-semibold">Comments</h3>
+      <h2 className="text-lg font-semibold">Comments</h2>
 
       {loading && (
         <p className="text-sm text-muted-foreground">Loading comments...</p>
