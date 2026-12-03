@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
 import { LoadingState } from "@/components/common/LoadingState"
+import { currentLoginHref } from "@/lib/loginRedirect"
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
     const { user, loading } = useAuth()
@@ -11,7 +12,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
     useEffect(() => {
         if (!loading && !user) {
-            router.replace("/login")
+            router.replace(currentLoginHref())
         }
     }, [loading, user, router])
     

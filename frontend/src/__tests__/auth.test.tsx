@@ -1,5 +1,7 @@
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from "axios"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { AuthProvider } from "@/context/AuthContext"
+import api from "@/api/api"
 import { getMe, login, logout, register, type Token, type User } from "@/api/auth"
 import { getCategories } from "@/api/categories"
 import { getSkills } from "@/api/skills"
@@ -55,8 +57,14 @@ function fillRegister(fields: { username: string; email: string; password: strin
     fireEvent.click(screen.getByRole("button", { name: "Create Account" }))
 }
 
+const expiredSession: AxiosAdapter = async (config) => {
+    const response = { status: 401, statusText: "", data: { detail: "Invalid or expired token" }, headers: {}, config } as AxiosResponse
+    throw new AxiosError("Request failed", "ERR_BAD_REQUEST", config, null, response)
+}
+
 beforeEach(() => {
     jest.resetAllMocks()
+    window.history.pushState({}, "", "/")
     // No login cookie by default, so the backend says no one is logged in
     jest.mocked(getMe).mockRejectedValue(apiError("Invalid or expired token", 401))
     jest.mocked(logout).mockResolvedValue({} as never)
@@ -103,6 +111,39 @@ describe("AuthProvider", () => {
         expect(screen.queryByRole("link", { name: "alice" })).toBeNull()
         expect(logout).toHaveBeenCalledTimes(1)
     })
+
+    it("logs out and goes to /login when the session expires", async () => {
+        jest.mocked(getMe).mockResolvedValue(alice)
+        renderWithAuth(<Navbar />)
+        await screen.findAllByRole("link", { name: "alice" })
+
+        await act(() => api.get("/saved-skills", { baseURL: "http://api.test", adapter: expiredSession }).catch(() => {}))
+
+        expect((await screen.findAllByRole("link", { name: "Log in" })).length).toBeGreaterThan(0)
+        expect(mockReplace).toHaveBeenCalledWith("/login")
+    })
+
+    it("sends the user back to the page they were on after the session expires", async () => {
+        window.history.pushState({}, "", "/skills/7")
+        jest.mocked(getMe).mockResolvedValue(alice)
+        renderWithAuth(<Navbar />)
+        await screen.findAllByRole("link", { name: "alice" })
+
+        await act(() => api.get("/saved-skills", { baseURL: "http://api.test", adapter: expiredSession }).catch(() => {}))
+
+        expect(mockReplace).toHaveBeenCalledWith("/login?next=%2Fskills%2F7")
+    })
+
+    it("keeps the user on the page when a save fails because the session expired", async () => {
+        jest.mocked(getMe).mockResolvedValue(alice)
+        renderWithAuth(<Navbar />)
+        await screen.findAllByRole("link", { name: "alice" })
+
+        await act(() => api.put("/skills/7", {}, { baseURL: "http://api.test", adapter: expiredSession }).catch(() => {}))
+
+        expect(screen.getAllByRole("link", { name: "alice" }).length).toBeGreaterThan(0)
+        expect(mockReplace).not.toHaveBeenCalled()
+    })
 })
 
 describe("ProtectedLayout", () => {
@@ -111,6 +152,14 @@ describe("ProtectedLayout", () => {
 
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/login"))
         expect(screen.queryByText("Secret page")).toBeNull()
+    })
+
+    it("remembers the protected page in the login link", async () => {
+        window.history.pushState({}, "", "/profile")
+
+        renderWithAuth(<ProtectedLayout><p>Secret page</p></ProtectedLayout>)
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/login?next=%2Fprofile"))
     })
 
     it("shows the page to logged-in users", async () => {
@@ -149,6 +198,28 @@ describe("LoginPage", () => {
 
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"))
         expect(login).toHaveBeenCalledWith({ identifier: "alice", password: "password123" })
+    })
+
+    it("goes back to the page in ?next after logging in", async () => {
+        window.history.pushState({}, "", "/login?next=%2Fskills%2F7")
+        jest.mocked(login).mockResolvedValue(token)
+        loggedOutUntilLogin()
+        renderWithAuth(<LoginPage />)
+
+        fillLogin("alice", "password123")
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/skills/7"))
+    })
+
+    it.each(["https://evil.test", "//evil.test", "/\\evil.test"])("ignores an outside ?next of %s", async (next) => {
+        window.history.pushState({}, "", `/login?next=${encodeURIComponent(next)}`)
+        jest.mocked(login).mockResolvedValue(token)
+        loggedOutUntilLogin()
+        renderWithAuth(<LoginPage />)
+
+        fillLogin("alice", "password123")
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"))
     })
 
     it("shows the backend error when logging in fails", async () => {

@@ -23,6 +23,19 @@ def create_access_token(user_id: int) -> str:
     return encoded_jwt
 
 
+def set_login_cookie(response: Response, user_id: int) -> None:
+    """Give the user a new token in the HttpOnly login cookie."""
+
+    response.set_cookie(
+        key="access_token",
+        value=create_access_token(user_id),
+        httponly=True,
+        samesite="lax",
+        secure=settings.secure_cookies,
+        max_age=settings.access_token_expire_minutes * 60,
+    )
+
+
 def clear_login_cookie(response: Response) -> None:
     """Delete the login cookie, matching the attributes used when it was set
     so browsers actually remove it."""

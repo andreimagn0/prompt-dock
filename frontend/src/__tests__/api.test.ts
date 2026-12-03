@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse } from "axios"
-import api, { getErrorMessage, isNotFoundError } from "@/api/api"
+import api, { getErrorMessage, isNotFoundError, setSessionExpiredHandler } from "@/api/api"
 
 function responseError(status: number, data: unknown) {
     const config = { headers: new AxiosHeaders() }
@@ -73,5 +73,47 @@ describe("api request interceptor", () => {
 
         const res = await api.get("/categories", { baseURL: "/api/v1", adapter: echoAuth })
         expect(res.status).toBe(200)
+    })
+})
+
+describe("api response interceptor", () => {
+    const failWith = (status: number, detail: string): AxiosAdapter => async (config) => {
+        const response = { status, statusText: "", data: { detail }, headers: {}, config } as AxiosResponse
+        throw new AxiosError("Request failed", "ERR_BAD_REQUEST", config, null, response)
+    }
+
+    afterEach(() => setSessionExpiredHandler(null))
+
+    it("calls the session-expired handler when the login cookie runs out", async () => {
+        const handler = jest.fn()
+        setSessionExpiredHandler(handler)
+
+        await expect(api.get("/users/me", { baseURL: "http://api.test", adapter: failWith(401, "Invalid or expired token") }))
+            .rejects.toThrow()
+
+        expect(handler).toHaveBeenCalledTimes(1)
+        expect(handler).toHaveBeenCalledWith(false)
+    })
+
+    it("tells the handler when the expired request was a save", async () => {
+        const handler = jest.fn()
+        setSessionExpiredHandler(handler)
+
+        await expect(api.put("/skills/1", {}, { baseURL: "http://api.test", adapter: failWith(401, "Invalid or expired token") }))
+            .rejects.toThrow()
+
+        expect(handler).toHaveBeenCalledWith(true)
+    })
+
+    it("ignores other errors, like a wrong password", async () => {
+        const handler = jest.fn()
+        setSessionExpiredHandler(handler)
+
+        await expect(api.post("/auth/login", {}, { baseURL: "http://api.test", adapter: failWith(401, "Incorrect username/email or password") }))
+            .rejects.toThrow()
+        await expect(api.get("/skills/1", { baseURL: "http://api.test", adapter: failWith(404, "Skill not found.") }))
+            .rejects.toThrow()
+
+        expect(handler).not.toHaveBeenCalled()
     })
 })
