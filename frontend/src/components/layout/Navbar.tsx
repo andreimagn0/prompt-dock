@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext"
 import { Menu } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { LogoutButton } from "@/components/layout/LogoutButton"
+import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import {
   Sheet,
   SheetContent,
@@ -79,29 +80,34 @@ export function Navbar() {
           Prompt-Dock
         </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
-          <NavLinks />
-        </div>
-
-        <Sheet>
-          <SheetTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="md:hidden"
-                aria-label="Open menu"
-              />
-            }
-          >
-            <Menu />
-          </SheetTrigger>
-
-          <SheetContent className="flex flex-col gap-2 p-4">
-            <SheetTitle>Menu</SheetTitle>
+        <div className="flex items-center gap-1">
+          <div className="hidden items-center gap-1 md:flex">
             <NavLinks />
-          </SheetContent>
-        </Sheet>
+          </div>
+
+          <ThemeToggle />
+
+          <Sheet>
+            <SheetTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden"
+                  aria-label="Open menu"
+                />
+              }
+            >
+              <Menu />
+            </SheetTrigger>
+
+            <SheetContent className="flex flex-col gap-2 p-4">
+              <SheetTitle>Menu</SheetTitle>
+              <NavLinks />
+            </SheetContent>
+          </Sheet>
+          
+        </div>
       </nav>
     </header>
   )
