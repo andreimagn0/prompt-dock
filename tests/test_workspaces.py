@@ -42,7 +42,7 @@ def test_workspace_pins_keep_order_and_removing_a_pin_keeps_the_skill(client: Te
     updated = client.put(f"/api/v1/workspaces/{workspace_id}", headers=token, json={"title": "Research", "skill_ids": [second_id]})
     assert updated.status_code == 200
     assert updated.json()["skill_ids"] == [second_id]
-    assert client.get(f"/skills/{first_id}", headers=token).status_code == 200
+    assert client.get(f"/api/v1/skills/{first_id}", headers=token).status_code == 200
 
 
 def test_workspace_is_private_and_rejects_foreign_private_or_missing_skills(client: TestClient, sessions) -> None:
