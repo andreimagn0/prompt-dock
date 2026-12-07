@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe } from "@/api/auth"
 import { getSkill, type Skill } from "@/api/skills"
@@ -37,6 +37,8 @@ const fork = (id: number, username: string, rating: number | null): ForkedSkill 
   title: `Fork ${id}`,
   description: `by ${username}`,
   content: `${username}'s prompt`,
+  current_version: 1,
+  is_public: true,
   average_rating: rating,
   created_at: `2026-02-0${id - 10}T00:00:00Z`,
   author: { id, username },
@@ -65,6 +67,27 @@ it("compares the top rated fork with the original", async () => {
   expect(screen.getByText("Original prompt")).toBeTruthy()
   expect(screen.getByText("sam's prompt")).toBeTruthy()
   expect(screen.getByRole("link", { name: "Open fork" }).getAttribute("href")).toBe("/skills/12")
+})
+
+it("renders a navigable remix tree with version and visibility metadata", async () => {
+  renderForks()
+  const tree = await screen.findByRole("list", { name: "Skill remix lineage" })
+  expect(within(tree).getByRole("link", { name: original.title })).toBeTruthy()
+  expect(within(tree).getByRole("link", { name: "Fork 11" }).getAttribute("href")).toBe("/skills/11")
+  expect(tree.textContent).toContain("version 1")
+  expect(tree.textContent).toContain("Public")
+})
+
+it("loads multiple levels of visible descendants", async () => {
+  jest.mocked(getForks).mockImplementation(async (id) => {
+    if (id === 7) return [fork(11, "kai", 4.5)]
+    if (id === 11) return [fork(13, "lee", null)]
+    return []
+  })
+  renderForks()
+  const lineage = await screen.findByRole("list", { name: "Skill remix lineage" })
+  expect(within(lineage).getByRole("link", { name: "Fork 13" }).getAttribute("href")).toBe("/skills/13")
+  expect(getForks).toHaveBeenCalledWith(11)
 })
 
 it("switches the comparison when another fork is picked", async () => {

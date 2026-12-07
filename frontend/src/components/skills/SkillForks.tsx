@@ -15,6 +15,7 @@ import { SkillBreadcrumb } from "./SkillBreadcrumb"
 import { SkillNotFound } from "./SkillNotFound"
 import { PromptText } from "./PromptText"
 import { StarIcon } from "lucide-react"
+import { SkillRemixGraph } from "./SkillRemixGraph"
 
 type Props = { skillId: number }
 type Sort = "rated" | "new"
@@ -117,6 +118,8 @@ export function SkillForks({ skillId }: Props) {
   return (
     <div className="space-y-6">
       <SkillBreadcrumb skill={original} current="forks" />
+
+      <SkillRemixGraph skill={original} directForks={forks} />
 
       <div className="grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <section className="space-y-4" aria-labelledby="forks-heading">

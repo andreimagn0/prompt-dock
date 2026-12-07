@@ -269,6 +269,8 @@ describe("SkillDetail", () => {
         title: "Budget my month (Fork)",
         description: "Tweaked",
         content: "x",
+        current_version: 2,
+        is_public: true,
         average_rating: null,
         created_at: "2026-03-01T00:00:00Z",
         author: { id: 2, username: "bob" },
