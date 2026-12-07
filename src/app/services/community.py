@@ -107,8 +107,8 @@ class CommunityService:
     def list_saved_skills(self, user_id: int):
         return self.repo.list_saved_skills(user_id)
 
-    def list_versions(self, skill_id: int):
-        self._require_skill(skill_id)
+    def list_versions(self, skill_id: int, user_id: int | None = None):
+        self._require_visible_skill(skill_id, user_id)
         return self.repo.list_versions(skill_id)
 
     def create_version(

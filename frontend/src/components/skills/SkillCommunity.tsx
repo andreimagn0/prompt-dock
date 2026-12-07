@@ -50,6 +50,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const [saveMessage, setSaveMessage] = useState("")
 
   const [versions, setVersions] = useState<SkillVersion[]>([])
+  const [compareVersions, setCompareVersions] = useState<[number, number]>([0, 0])
   const [versionsLoading, setVersionsLoading] = useState(true)
   const [versionsError, setVersionsError] = useState("")
   const [versionPending, setVersionPending] = useState(false)
@@ -81,7 +82,13 @@ export function SkillCommunity({ skill, children, details }: Props) {
 
     getVersions(skill.id)
       .then((data) => {
-        if (active) setVersions(data)
+        if (active) {
+          setVersions(data)
+          if (data.length > 1) {
+            const ordered = [...data].sort((a, b) => a.version_number - b.version_number)
+            setCompareVersions([ordered[0].version_number, ordered[ordered.length - 1].version_number])
+          }
+        }
       })
       .catch(() => {
         if (active) setVersionsError("Unable to load version history.")
@@ -230,6 +237,9 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const currentSnapshotSaved = versions.some(
     (version) => version.version_number === skill.current_version
   )
+  const comparedVersions = compareVersions.map((number) =>
+    versions.find((version) => version.version_number === number)
+  )
 
   // Comments sit below both columns, so on phones the actions come before them
   return (
@@ -309,6 +319,45 @@ export function SkillCommunity({ skill, children, details }: Props) {
                 </li>
               ))}
             </ul>
+          )}
+
+          {versions.length > 1 && comparedVersions[0] && comparedVersions[1] && (
+            <section className="space-y-3 rounded-lg border p-3" aria-labelledby="version-comparison-heading">
+              <h3 id="version-comparison-heading" className="font-medium">Compare versions</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([0, 1] as const).map((index) => (
+                  <label key={index} className="space-y-1 text-sm">
+                    <span className="text-muted-foreground">{index === 0 ? "First version" : "Second version"}</span>
+                    <select
+                      aria-label={index === 0 ? "First version" : "Second version"}
+                      className="h-9 w-full rounded-md border bg-background px-2"
+                      value={compareVersions[index]}
+                      onChange={(event) => setCompareVersions((previous) => {
+                        const next: [number, number] = [...previous]
+                        next[index] = Number(event.target.value)
+                        return next
+                      })}
+                    >
+                      {[...versions].sort((a, b) => a.version_number - b.version_number).map((version) => (
+                        <option key={version.id} value={version.version_number}>Version {version.version_number}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {comparedVersions.map((version, index) => {
+                  const other = comparedVersions[index === 0 ? 1 : 0]
+                  return (
+                    <article key={version!.id} className="min-w-0 space-y-2 rounded-md bg-muted p-3">
+                      <h4 className="font-medium">Version {version!.version_number}: {version!.title}</h4>
+                      <p className={version!.description !== other!.description ? "rounded bg-amber-100 p-2 text-foreground dark:bg-amber-950" : "p-2"}>{version!.description || "No description"}</p>
+                      <pre className={`whitespace-pre-wrap break-words rounded p-2 text-sm ${version!.content !== other!.content ? "bg-amber-100 text-foreground dark:bg-amber-950" : "bg-background"}`}>{version!.content || "No content"}</pre>
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
           )}
 
           {versionMessage && (

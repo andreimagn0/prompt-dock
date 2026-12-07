@@ -130,8 +130,13 @@ def list_saved_skills(
     "/skills/{skill_id}/versions",
     response_model=list[SkillVersionResponse],
 )
-def list_versions(skill_id: int, db: DbSession):
-    return CommunityService(db).list_versions(skill_id)
+def list_versions(
+    skill_id: int,
+    db: DbSession,
+    current_user: User | None = Depends(get_optional_user),
+):
+    user_id = current_user.id if current_user else None
+    return CommunityService(db).list_versions(skill_id, user_id)
 
 
 @router.post(

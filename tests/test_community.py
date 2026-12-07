@@ -298,6 +298,26 @@ def test_non_owner_cannot_create_skill_version(
     assert response.status_code == 403
 
 
+def test_private_skill_versions_are_hidden_from_unauthorized_visitors(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session, "private-owner")
+    visitor = make_user(session, "private-visitor")
+    skill = make_skill(session, owner, make_category(session), is_public=False)
+
+    hidden = client.get(f"/community/skills/{skill.id}/versions")
+    hidden_as_other = client.get(
+        f"/community/skills/{skill.id}/versions", headers=auth(visitor)
+    )
+    visible_to_owner = client.get(
+        f"/community/skills/{skill.id}/versions", headers=auth(owner)
+    )
+
+    assert hidden.status_code == 404
+    assert hidden_as_other.status_code == 404
+    assert visible_to_owner.status_code == 200
+
+
 def test_linking_fork_of_another_users_private_skill_is_not_found(
     client: TestClient, session: Session
 ) -> None:
