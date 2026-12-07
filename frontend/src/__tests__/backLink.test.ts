@@ -10,7 +10,7 @@ describe("backLinkFor", () => {
 
   it("falls back to all skills without a known page", () => {
     for (const from of [undefined, null, "", "/somewhere", "//evil.example", "https://evil.example", "/users/2/../../x"]) {
-      expect(backLinkFor(from)).toEqual({ href: "/", label: "All skills" })
+      expect(backLinkFor(from)).toEqual({ href: "/discover", label: "All skills" })
     }
   })
 })

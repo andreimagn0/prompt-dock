@@ -149,7 +149,7 @@ describe("SkillDetail", () => {
     renderDetail()
 
     const back = await screen.findByRole("link", { name: "All skills" })
-    expect(back.getAttribute("href")).toBe("/")
+    expect(back.getAttribute("href")).toBe("/discover")
   })
 
   it("goes back to the page the skill was opened from", async () => {

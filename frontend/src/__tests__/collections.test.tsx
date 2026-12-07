@@ -35,7 +35,7 @@ const work: Collection = { id: 5, name: "Work", created_at: "2026-12-02", skill_
 const skill: Skill = {
   id: 1, title: "Study plan generator", description: "Plans revision", content: "...",
   current_version: 1, parent_skill_id: null, user_id: 2, author: { id: 2, username: "bob" },
-  category_id: 1, is_public: true, average_rating: null, created_at: "2026-01-01", updated_at: "2026-01-01",
+  category_id: 1, is_public: true, average_rating: null, created_at: "2026-01-01", updated_at: "2026-01-01", tags: [],
 }
 
 beforeEach(() => {

@@ -1,6 +1,7 @@
 export type BackLink = { href: string; label: string }
 
-const ALL_SKILLS: BackLink = { href: "/", label: "All skills" }
+// the discovery page; the home page is the welcome hub
+const ALL_SKILLS: BackLink = { href: "/discover", label: "All skills" }
 
 // Pages a skill can be opened from. Only these exact shapes are accepted, so a
 // crafted ?from= can never send someone to another site.
