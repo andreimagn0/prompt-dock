@@ -10,6 +10,7 @@ import { getMe, login as loginRequest, logout as logoutRequest, type User } from
 type AuthContextType = {
     user: User | null
     loading: boolean
+    loggedOut: boolean // the user chose to log out, so protected pages go home
     login: (identifier: string, password: string) => Promise<void>;
     logout: () => Promise<void>;
     setUser: (user: User | null) => void;
@@ -20,6 +21,7 @@ const AuthContext = createContext<AuthContextType | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null)
     const [loading, setLoading] = useState(true)
+    const [loggedOut, setLoggedOut] = useState(false)
     const router = useRouter()
 
     // On page load, ask the backend who is logged in. 
@@ -53,15 +55,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function login(identifier: string, password: string) {
         await loginRequest({ identifier, password }) // backend sets the cookie
         setUser(await getMe())
+        setLoggedOut(false)
     }
 
     async function logout() {
         await logoutRequest().catch(() => {}) // backend deletes the cookie
+        setLoggedOut(true)
         setUser(null)
+        router.replace("/")
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, logout, setUser }}>
+        <AuthContext.Provider value={{ user, loading, loggedOut, login, logout, setUser }}>
             {children}
         </AuthContext.Provider>
     )

@@ -7,14 +7,15 @@ import { LoadingState } from "@/components/common/LoadingState"
 import { currentLoginHref } from "@/lib/loginRedirect"
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
-    const { user, loading } = useAuth()
+    const { user, loading, loggedOut } = useAuth()
     const router = useRouter()
 
     useEffect(() => {
+        // after choosing to log out, go home rather than to the login page
         if (!loading && !user) {
-            router.replace(currentLoginHref())
+            router.replace(loggedOut ? "/" : currentLoginHref())
         }
-    }, [loading, user, router])
+    }, [loading, user, loggedOut, router])
     
     if (loading || !user) return <LoadingState />
 
