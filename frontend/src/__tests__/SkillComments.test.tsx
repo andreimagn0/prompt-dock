@@ -77,6 +77,7 @@ function renderComments(user: User | null = currentUser) {
   jest.mocked(useAuth).mockReturnValue({
     user,
     loading: false,
+    loggedOut: false,
     login: jest.fn(),
     logout: jest.fn(),
     setUser: jest.fn(),
@@ -91,6 +92,7 @@ beforeEach(() => {
   jest.mocked(useAuth).mockReturnValue({
     user: currentUser,
     loading: false,
+    loggedOut: false,
     login: jest.fn(),
     logout: jest.fn(),
     setUser: jest.fn(),

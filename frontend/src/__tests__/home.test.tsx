@@ -306,6 +306,18 @@ describe("Home page, logged in", () => {
     expect(screen.getAllByRole("link", { name: "Saved one" })).toHaveLength(1)
   })
 
+  it("hides Recently viewed when everything in it is shown below", async () => {
+    const mine = makeSkill(3, { title: "My skill", user_id: 1, author: { id: 1, username: "alice" } })
+    recordSkillView(1, mine.id)
+    jest.mocked(getSkill).mockResolvedValue(mine)
+    jest.mocked(getMySkills).mockResolvedValue(page([mine]))
+
+    await openHub()
+
+    expect(await screen.findAllByRole("link", { name: "My skill" })).toHaveLength(1)
+    expect(screen.queryByRole("heading", { name: "Recently viewed" })).toBeNull()
+  })
+
   it("doesn't read whole sections aloud to screen readers as they load", async () => {
     await openHub()
 

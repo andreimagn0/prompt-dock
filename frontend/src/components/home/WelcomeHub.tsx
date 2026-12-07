@@ -74,6 +74,9 @@ export function WelcomeHub({ user }: { user: User }) {
       ?.filter((skill) => !shownElsewhere.has(skill.id))
       .slice(0, SECTION_SIZE) ?? null
   const viewedLoading = viewed.loading || mine.loading || saved.loading
+  // Nothing new to show: everything viewed is already in a section below
+  const viewedAllShown =
+    !viewedLoading && !!viewed.data?.length && viewedSkills?.length === 0
 
   const recommendedCategory = categories.find(
     (category) => category.id === recommended.data?.categoryId
@@ -119,22 +122,20 @@ export function WelcomeHub({ user }: { user: User }) {
         </nav>
       </section>
 
-      <HubSection
-        id="recently-viewed"
-        title="Recently viewed"
-        skills={viewedSkills}
-        categories={categories}
-        loading={viewedLoading}
-        error={viewed.error}
-        errorMessage="Your recently viewed skills couldn't be loaded."
-        onRetry={viewed.retry}
-        emptyMessage={
-          viewed.data?.length
-            ? "Everything you viewed recently is in the sections below."
-            : "Skills you open will show up here."
-        }
-        emptyAction={discoverLink}
-      />
+      {!viewedAllShown && (
+        <HubSection
+          id="recently-viewed"
+          title="Recently viewed"
+          skills={viewedSkills}
+          categories={categories}
+          loading={viewedLoading}
+          error={viewed.error}
+          errorMessage="Your recently viewed skills couldn't be loaded."
+          onRetry={viewed.retry}
+          emptyMessage="Skills you open will show up here."
+          emptyAction={discoverLink}
+        />
+      )}
 
       <HubSection
         id="my-skills"

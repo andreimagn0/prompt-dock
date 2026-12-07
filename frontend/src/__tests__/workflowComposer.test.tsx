@@ -49,4 +49,26 @@ describe("WorkflowComposer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove step 1" }))
     expect(within(ordered).getAllByRole("listitem")).toHaveLength(1)
   })
+
+  it("joins the steps with arrows that follow reordering", async () => {
+    const { container } = render(<WorkflowComposer />)
+    const picker = await screen.findByRole("combobox", { name: "Add a skill" })
+    fireEvent.change(picker, { target: { value: "1" } })
+    expect(container.querySelectorAll("[data-slot=step-arrow]")).toHaveLength(0)
+
+    fireEvent.change(picker, { target: { value: "2" } })
+    expect(container.querySelectorAll("[data-slot=step-arrow]")).toHaveLength(1)
+
+    // the arrow always sits between steps, never above the first
+    fireEvent.click(screen.getByRole("button", { name: "Move step 2 up" }))
+    const [first, second] = within(screen.getByRole("list", { name: "Ordered workflow steps" })).getAllByRole("listitem")
+    expect(first.querySelector("[data-slot=step-arrow]")).toBeNull()
+    expect(second.querySelector("[data-slot=step-arrow]")).not.toBeNull()
+  })
+
+  it("says dynamic diagrams are coming", async () => {
+    render(<WorkflowComposer />)
+
+    expect(await screen.findByRole("heading", { name: "Dynamic diagrams coming soon" })).toBeTruthy()
+  })
 })

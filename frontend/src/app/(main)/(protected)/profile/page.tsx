@@ -145,7 +145,7 @@ function ProfileOverview({ userId }: { userId: number }) {
             </section>
 
             <section className="flex flex-col gap-3">
-                <h2 className="text-xl">Saved</h2>
+                <h2 className="text-2xl font-semibold">Saved</h2>
 
                 {saved.length === 0 ? (
                     <EmptyState message="No saved skills yet." />

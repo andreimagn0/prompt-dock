@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { CopyIcon, SaveIcon, Trash2Icon } from "lucide-react"
+import { ArrowDownIcon, CopyIcon, SaveIcon, Trash2Icon, WorkflowIcon } from "lucide-react"
 import { getMySkills } from "@/api/users"
 import { getSkills, type Skill } from "@/api/skills"
 import { createWorkflow, getWorkflows, updateWorkflow, type Workflow, type WorkflowStep } from "@/api/workflows"
@@ -117,9 +117,11 @@ export function WorkflowComposer() {
         <label className="block space-y-1"><span className="text-sm font-medium">Description</span><Textarea value={description} maxLength={2000} onChange={(event) => setDescription(event.target.value)} /></label>
         <label className="block max-w-xl space-y-1"><span className="text-sm font-medium">Add a skill</span><select aria-label="Add a skill" className="h-10 w-full rounded-md border bg-background px-3" value="" onChange={(event) => addStep(Number(event.target.value))}><option value="" disabled>Choose a skill…</option>{skills.filter((skill) => !steps.some((step) => step.skill_id === skill.id)).map((skill) => <option key={skill.id} value={skill.id}>{skill.title}</option>)}</select></label>
         {steps.length === 0 ? <p className="text-sm text-muted-foreground">Add skills to build your sequence.</p> : (
-          <ol className="space-y-3" aria-label="Ordered workflow steps">{steps.map((step, index) => {
+          <ol aria-label="Ordered workflow steps">{steps.map((step, index) => {
             const skill = skillById.get(step.skill_id)
-            return <li key={step.skill_id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border p-3">
+            return <li key={step.skill_id}>
+              {index > 0 && <ArrowDownIcon data-slot="step-arrow" aria-hidden="true" className="mx-auto my-1 size-5 text-muted-foreground" />}
+              <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border p-3">
               <span className="w-8 shrink-0 font-semibold" aria-label={`Step ${index + 1}`}>{index + 1}.</span>
               <Input aria-label={`Step ${index + 1} name`} className="min-w-32 flex-1" value={step.name} onChange={(event) => setSteps((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} />
               {skill ? <Link href={`/skills/${skill.id}`} className="max-w-full truncate text-sm underline">{skill.title}</Link> : <span className="text-sm text-muted-foreground">Skill unavailable</span>}
@@ -127,11 +129,17 @@ export function WorkflowComposer() {
               <Button type="button" variant="outline" size="icon-sm" aria-label={`Move step ${index + 1} down`} onClick={() => moveStep(index, 1)} disabled={index === steps.length - 1}>↓</Button>
               <Button type="button" variant="outline" size="icon-sm" aria-label={`Remove step ${index + 1}`} onClick={() => setSteps((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2Icon aria-hidden="true" /></Button>
               <Button type="button" variant="outline" size="sm" onClick={() => skill && void copy(skill.content)} disabled={!skill}><CopyIcon aria-hidden="true" /> Copy step</Button>
+              </div>
             </li>
           })}</ol>
         )}
         <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void save()} disabled={!title.trim() || pending}><SaveIcon aria-hidden="true" />{pending ? "Saving…" : "Save workflow"}</Button><Button type="button" variant="outline" onClick={() => void copy(workflowText)} disabled={!steps.length}><CopyIcon aria-hidden="true" /> Copy full workflow</Button></div>
         <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{message}</p>
+      </section>
+      <section aria-labelledby="diagrams-soon-heading" className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-muted-foreground/30 bg-muted/40 p-8 text-center">
+        <WorkflowIcon aria-hidden="true" className="size-12 text-muted-foreground" />
+        <h2 id="diagrams-soon-heading" className="text-xl font-semibold">Dynamic diagrams coming soon</h2>
+        <p className="max-w-md text-muted-foreground">See your workflow as an interactive diagram with branching steps.</p>
       </section>
     </main>
   )
