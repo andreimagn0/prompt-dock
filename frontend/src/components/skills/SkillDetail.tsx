@@ -8,18 +8,21 @@ import { useAuth } from "@/context/AuthContext"
 import { isNotFoundError } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
 import { tagHref } from "@/lib/discoveryQuery"
+import { recordSkillView } from "@/lib/recentlyViewed"
 import { ErrorState } from "@/components/common/ErrorState"
 import { LoadingState } from "@/components/common/LoadingState"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
+import { categoryColor } from "@/lib/categoryColor"
+import { cn } from "@/lib/utils"
 import { BackToSkills } from "./BackToSkills"
 import { DeleteSkillButton } from "./DeleteSkillButton"
 import { SkillNotFound } from "./SkillNotFound"
-import { CategoryName } from "./CategoryName"
+import { useCategoryName } from "./CategoryName"
 import { ForkedFrom } from "./ForkedFrom"
 import { SkillAuthor } from "./SkillAuthor"
 import { SkillCommunity } from "./SkillCommunity"
+import { PromptText } from "./PromptText"
 
 type Props = { skillId: number }
 
@@ -58,13 +61,26 @@ export function SkillDetail({ skillId }: Props) {
     return () => controller.abort()
   }, [skillId, attempt])
 
+  // Feeds "Recently viewed" on the welcome hub
+  const userId = user?.id
+  const viewedSkillId = skill?.id
+  useEffect(() => {
+    if (userId !== undefined && viewedSkillId !== undefined) {
+      recordSkillView(userId, viewedSkillId)
+    }
+  }, [userId, viewedSkillId])
+
   function retry() {
     setLoading(true)
     setError(null)
     setAttempt((n) => n + 1)
   }
 
+  const categoryName = useCategoryName(skill?.category_id)
+
   if (!loading && error === "not-found") return <SkillNotFound />
+
+  const color = categoryColor(skill?.category_id, categoryName)
 
   return (
     <article className="space-y-6" aria-labelledby="skill-heading">
@@ -87,10 +103,10 @@ export function SkillDetail({ skillId }: Props) {
 
         {!loading && !error && skill && (
           <>
-            <header className="space-y-3">
+            <header className={cn("space-y-3 rounded-[20px] border-[1.5px] p-6 md:p-8", color.surface, color.border)}>
               <h1
                 id="skill-heading"
-                className="text-2xl font-semibold break-words"
+                className="text-3xl font-semibold break-words md:text-4xl"
               >
                 {skill.title}
               </h1>
@@ -104,18 +120,20 @@ export function SkillDetail({ skillId }: Props) {
 
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Badge
-                  variant="secondary"
+                  variant="outline"
+                  className="bg-card"
                   render={<Link href={`/categories/${skill.category_id}`} />}
                 >
-                  <CategoryName categoryId={skill.category_id} />
+                  {categoryName ?? `Category #${skill.category_id}`}
                 </Badge>
-                {!skill.is_public && <Badge variant="outline">Private</Badge>}
+                {!skill.is_public && <Badge variant="outline" className="bg-card">Private</Badge>}
                 {skill.tags.length > 0 && (
                   <ul aria-label="Tags" className="flex flex-wrap gap-1">
                     {skill.tags.map((tag) => (
                       <li key={tag}>
                         <Badge
                           variant="outline"
+                          className="bg-card"
                           render={<Link href={tagHref(tag)} />}
                         >
                           <span className="sr-only">Skills tagged </span>
@@ -127,7 +145,7 @@ export function SkillDetail({ skillId }: Props) {
                 )}
                 {skill.average_rating !== null && (
                   <span className="flex items-center gap-1 text-muted-foreground">
-                    <StarIcon className="size-4" aria-hidden="true" />
+                    <StarIcon className="size-4 fill-[#f5b301] text-[#f5b301]" aria-hidden="true" />
                     <span>
                       <span className="sr-only">Average rating: </span>
                       {skill.average_rating.toFixed(1)}
@@ -158,8 +176,6 @@ export function SkillDetail({ skillId }: Props) {
                 </div>
               )}
             </header>
-
-            <Separator />
 
             <SkillCommunity
               skill={skill}
@@ -195,9 +211,9 @@ export function SkillDetail({ skillId }: Props) {
                 <h2 id="skill-content-heading" className="text-lg font-semibold">
                   Skill content
                 </h2>
-                <pre className="rounded-xl bg-muted p-4 font-mono text-sm break-words whitespace-pre-wrap">
-                  {skill.content}
-                </pre>
+                <div className={cn("rounded-[20px] border-[1.5px] bg-card p-5 md:p-6", color.border)}>
+                  <PromptText text={skill.content} />
+                </div>
               </section>
             </SkillCommunity>
           </>

@@ -8,7 +8,7 @@ test("user can create, edit, and delete a comment", async ({ page }) => {
 
     // Log in and open the seeded skill
     await login(page)
-    await page.goto("/")
+    await page.goto("/discover")
 
     await page.getByRole("link", { name: "Study plan generator" }).click()
 
