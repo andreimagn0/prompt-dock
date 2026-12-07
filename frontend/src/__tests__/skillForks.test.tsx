@@ -37,7 +37,6 @@ const fork = (id: number, username: string, rating: number | null): ForkedSkill 
   title: `Fork ${id}`,
   description: `by ${username}`,
   content: `${username}'s prompt for {{topic}}`,
-  content: `${username}'s prompt`,
   current_version: 1,
   is_public: true,
   average_rating: rating,
