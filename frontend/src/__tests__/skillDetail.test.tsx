@@ -112,6 +112,7 @@ beforeEach(() => {
   jest.mocked(getMe).mockRejectedValue(new Error("Not logged in"))
 
   jest.mocked(getSkill).mockResolvedValue(skill)
+  jest.mocked(getVersions).mockResolvedValue([])
 
   jest.mocked(getUser).mockResolvedValue({
     id: 1,
@@ -187,6 +188,20 @@ describe("SkillDetail", () => {
     const headings = within(panel).getAllByRole("heading").map((h) => h.textContent)
 
     expect(headings.indexOf("Save and fork")).toBeLessThan(headings.indexOf("Rating"))
+  })
+
+  it("compares saved versions side by side", async () => {
+    jest.mocked(getVersions).mockResolvedValue([
+      { id: 1, skill_id: 7, version_number: 1, title: "Budget", description: "First", content: "Plan {{amount}}", created_by: 1, created_at: "2026-01-01T00:00:00Z" },
+      { id: 2, skill_id: 7, version_number: 2, title: "Budget better", description: "Second", content: "Plan {{amount}} carefully", created_by: 1, created_at: "2026-02-01T00:00:00Z" },
+    ])
+
+    renderDetail()
+
+    expect(await screen.findByRole("heading", { name: "Compare versions" })).toBeTruthy()
+    expect(screen.getAllByText("Budget better", { exact: false })).toHaveLength(2)
+    expect(screen.getAllByText("Plan {{amount}}", { exact: true })).toHaveLength(2)
+    expect(screen.getAllByText("Plan {{amount}} carefully", { exact: true })).toHaveLength(2)
   })
 
   it("links to the owner's public profile", async () => {
