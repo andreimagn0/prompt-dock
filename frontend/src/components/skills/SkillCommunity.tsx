@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
+import { loginHref } from "@/lib/loginRedirect"
 import { getErrorMessage } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
 import {
@@ -356,7 +357,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Log in to save or fork this skill.
+              <Link href={loginHref(`/skills/${skill.id}`)} className="text-primary underline underline-offset-4">Log in to save or fork this skill.</Link>
             </p>
           )}
           {saveMessage && (
@@ -418,7 +419,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Log in to rate this skill.
+              <Link href={loginHref(`/skills/${skill.id}`)} className="text-primary underline underline-offset-4">Log in to rate this skill.</Link>
             </p>
           )}
 
