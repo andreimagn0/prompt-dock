@@ -60,6 +60,10 @@ function NavLinks() {
               New skill
             </NavLink>
 
+            <NavLink href="/workflows" className={navLinkClass}>
+              Workflows
+            </NavLink>
+
             <NavLink href="/profile" className={navLinkClass}>
               {user.username}
             </NavLink>
