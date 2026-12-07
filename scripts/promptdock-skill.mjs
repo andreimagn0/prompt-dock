@@ -44,15 +44,30 @@ export function installCommand(provider, apiBase, skillUrl) {
   return `node scripts/promptdock-skill.mjs install --api-base ${JSON.stringify(apiBase)} --skill-url ${JSON.stringify(skillUrl)} --provider ${provider} --dir .`
 }
 
-export async function installSkill({ apiBase, skillUrl, provider, directory, fetcher = fetch }) {
+async function fetchSkill({ apiBase, skillUrl, fetcher = fetch }) {
   const parsed = new URL(skillUrl)
   const match = parsed.pathname.match(/^\/skills\/(\d+)\/?$/)
   if (!match) throw new Error("Use a public Prompt-Dock skill URL such as https://prompt-dock.example/skills/42.")
   const response = await fetcher(`${apiBase.replace(/\/$/, "")}/skills/${match[1]}`)
   if (!response.ok) throw new Error(`Skill download failed (${response.status}).`)
   const skill = await response.json()
+  if (skill.is_public !== true) throw new Error("Only public skills can be exported.")
+  return { skill, sourceUrl: parsed.href }
+}
+
+export async function exportSkill({ apiBase, skillUrl, provider, outputPath, fetcher = fetch }) {
+  const { skill, sourceUrl } = await fetchSkill({ apiBase, skillUrl, fetcher })
+  const content = skillFile(skill, provider, sourceUrl)
+  const target = path.resolve(outputPath)
+  await mkdir(path.dirname(target), { recursive: true })
+  await writeFile(target, content, "utf8")
+  return target
+}
+
+export async function installSkill({ apiBase, skillUrl, provider, directory, fetcher = fetch }) {
+  const { skill, sourceUrl } = await fetchSkill({ apiBase, skillUrl, fetcher })
   const target = installTarget(provider, skill, directory)
-  const content = skillFile(skill, provider, parsed.href)
+  const content = skillFile(skill, provider, sourceUrl)
   await mkdir(path.dirname(target), { recursive: true })
   await writeFile(target, content, "utf8")
   return target
@@ -70,18 +85,20 @@ function options(args) {
 
 async function main(args) {
   const [action, ...rest] = args
-  if (action !== "install") throw new Error("Usage: node scripts/promptdock-skill.mjs install --api-base URL --skill-url URL --provider claude|cursor|codex [--dir PATH]")
+  if (!["export", "install"].includes(action)) throw new Error("Usage: node scripts/promptdock-skill.mjs export|install --api-base URL --skill-url URL --provider claude|cursor|codex (--output PATH for export, --dir PATH for install)")
   const input = options(rest)
   for (const required of ["api-base", "skill-url", "provider"]) {
     if (!input[required]) throw new Error(`Missing --${required}.`)
   }
-  const target = await installSkill({
-    apiBase: input["api-base"],
-    skillUrl: input["skill-url"],
-    provider: input.provider,
-    directory: path.resolve(input.dir ?? "."),
-  })
-  console.log(`Installed skill file: ${target}`)
+  if (action === "export") {
+    if (!input.output) throw new Error("Missing --output.")
+    const target = await exportSkill({ apiBase: input["api-base"], skillUrl: input["skill-url"], provider: input.provider, outputPath: input.output })
+    console.log(`Exported skill file: ${target}`)
+    console.log(`Install it into a project with: ${installCommand(input.provider, input["api-base"], input["skill-url"])}`)
+  } else {
+    const target = await installSkill({ apiBase: input["api-base"], skillUrl: input["skill-url"], provider: input.provider, directory: path.resolve(input.dir ?? ".") })
+    console.log(`Installed skill file: ${target}`)
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

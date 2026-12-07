@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { installCommand, installSkill, installTarget, skillFile, slugify } from "./promptdock-skill.mjs"
+import { exportSkill, installCommand, installSkill, installTarget, skillFile, slugify } from "./promptdock-skill.mjs"
 
 const skill = {
   title: "Research & Summarize",
@@ -53,6 +53,25 @@ test("downloads a public skill, writes its provider file and rejects private ski
       directory,
       fetcher: async () => ({ ok: true, json: async () => ({ ...skill, is_public: false }) }),
     }), /Only public skills/)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test("exports a downloadable versioned Markdown file and points to the selected provider", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "promptdock-export-"))
+  try {
+    const target = await exportSkill({
+      apiBase: "https://api.example/v1",
+      skillUrl: "https://prompt-dock.example/skills/42",
+      provider: "cursor",
+      outputPath: path.join(directory, "downloads", "research.mdc"),
+      fetcher: async () => ({ ok: true, json: async () => skill }),
+    })
+    const file = await readFile(target, "utf8")
+    assert.match(file, /version: 4/)
+    assert.match(file, /provider: "cursor"/)
+    assert.match(installCommand("cursor", "https://api.example/v1", "https://prompt-dock.example/skills/42"), /--provider cursor/)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }

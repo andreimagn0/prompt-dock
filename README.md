@@ -129,6 +129,16 @@ node scripts/promptdock-skill.mjs install \
 
 The command creates `.codex/skills/<skill-name>/SKILL.md`. Use `claude` to create `.claude/skills/<skill-name>/SKILL.md`, or `cursor` to create `.cursor/rules/<skill-name>.mdc`. `--dir` defaults to the current directory. For a local server, pass its API base URL (for example `http://localhost:8000/api/v1`). The exported front matter records the source URL and skill version and omits account data.
 
+To download a portable file and print the provider install command instead of writing into a tool directory, use `export` with `--output PATH`:
+
+```bash
+node scripts/promptdock-skill.mjs export \
+  --api-base https://promptdock.example/api/v1 \
+  --skill-url https://promptdock.example/skills/42 \
+  --provider cursor \
+  --output ./downloads/research.mdc
+```
+
 Run the installer tests with `node --test scripts/promptdock-skill.test.mjs`.
 
 ## Security
