@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button"
 
 export function BackToSkills() {
   return (
-    <Link href="/" className={buttonVariants({ variant: "ghost" })}>
+    <Link href="/discover" className={buttonVariants({ variant: "ghost" })}>
       <ArrowLeftIcon aria-hidden="true" />
       All skills
     </Link>

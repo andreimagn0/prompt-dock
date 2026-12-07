@@ -35,6 +35,10 @@ function NavLinks() {
         Home
       </NavLink>
 
+      <NavLink href="/discover" className={buttonVariants({ variant: "ghost" })}>
+        Discover
+      </NavLink>
+
       <NavLink
         href="/categories"
         className={buttonVariants({ variant: "ghost" })}

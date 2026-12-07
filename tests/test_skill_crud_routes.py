@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from datetime import UTC, datetime
 
 import pytest
 from fastapi import FastAPI
@@ -266,6 +267,71 @@ def test_user_skills_unknown_user_is_404(client: TestClient) -> None:
     response = client.get("/users/999/skills")
 
     assert response.status_code == 404
+
+
+# GET /users/me/skills
+
+
+def test_my_skills_includes_private_skills(client: TestClient, session: Session) -> None:
+    owner = make_user(session)
+    category = make_category(session)
+    public = make_skill(session, owner, category)
+    private = make_skill(session, owner, category, is_public=False)
+
+    response = client.get("/users/me/skills", headers=auth(owner))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert {skill["id"] for skill in body["data"]} == {public.id, private.id}
+
+
+def test_my_skills_excludes_other_users_skills(client: TestClient, session: Session) -> None:
+    owner = make_user(session)
+    other = make_user(session, "bob")
+    category = make_category(session)
+    make_skill(session, other, category)
+    make_skill(session, other, category, is_public=False)
+
+    response = client.get("/users/me/skills", headers=auth(owner))
+
+    assert response.status_code == 200
+    assert response.json() == {"data": [], "page": 1, "limit": 10, "total": 0}
+
+
+def test_my_skills_newest_first_and_paged(client: TestClient, session: Session) -> None:
+    owner = make_user(session)
+    category = make_category(session)
+    skills = [make_skill(session, owner, category) for _ in range(3)]
+    for offset, skill in enumerate(skills):
+        skill.created_at = datetime(2026, 1, 1 + offset, tzinfo=UTC)
+    session.commit()
+
+    first = client.get("/users/me/skills", params={"limit": 2}, headers=auth(owner))
+    second = client.get(
+        "/users/me/skills", params={"limit": 2, "page": 2}, headers=auth(owner)
+    )
+
+    assert [s["id"] for s in first.json()["data"]] == [skills[2].id, skills[1].id]
+    assert [s["id"] for s in second.json()["data"]] == [skills[0].id]
+    assert first.json()["total"] == 3
+
+
+def test_my_skills_requires_login(client: TestClient) -> None:
+    response = client.get("/users/me/skills")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("params", [{"page": 0}, {"limit": 0}, {"limit": 101}])
+def test_my_skills_rejects_bad_params(
+    client: TestClient, session: Session, params: dict
+) -> None:
+    owner = make_user(session)
+
+    response = client.get("/users/me/skills", params=params, headers=auth(owner))
+
+    assert response.status_code == 422
 
 def test_read_public_skill(client: TestClient, session: Session) -> None:
     skill = make_skill(session, make_user(session), make_category(session))

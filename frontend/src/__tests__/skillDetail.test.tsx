@@ -7,6 +7,7 @@ import { createFork, createVersion, getForks, getMyRating, getVersions, rateSkil
 import { getUser } from "@/api/users"
 import { getCategories } from "@/api/categories"
 import { SkillDetail } from "@/components/skills/SkillDetail"
+import { getRecentlyViewed } from "@/lib/recentlyViewed"
 
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
@@ -426,5 +427,33 @@ it("does not ask for a rating when logged out", async () => {
     ).toBeTruthy()
 
     expect(getSkill).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("SkillDetail recently viewed", () => {
+  it("adds the skill to the logged-in user's history", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+
+    renderDetail()
+
+    await screen.findByRole("heading", { level: 1, name: "Budget my month" })
+    await waitFor(() => expect(getRecentlyViewed(1)).toEqual([7]))
+  })
+
+  it("records nothing for logged-out visitors", async () => {
+    renderDetail()
+
+    await screen.findByRole("heading", { level: 1, name: "Budget my month" })
+    expect(localStorage.length).toBe(0)
+  })
+
+  it("records nothing when the skill can't be loaded", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(getSkill).mockRejectedValue(httpError(404))
+
+    renderDetail()
+
+    await screen.findByRole("heading", { name: "Skill not found" })
+    expect(getRecentlyViewed(1)).toEqual([])
   })
 })

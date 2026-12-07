@@ -7,6 +7,7 @@ import { PencilIcon, StarIcon } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { isNotFoundError } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
+import { recordSkillView } from "@/lib/recentlyViewed"
 import { ErrorState } from "@/components/common/ErrorState"
 import { LoadingState } from "@/components/common/LoadingState"
 import { Badge } from "@/components/ui/badge"
@@ -56,6 +57,15 @@ export function SkillDetail({ skillId }: Props) {
 
     return () => controller.abort()
   }, [skillId, attempt])
+
+  // Feeds "Recently viewed" on the welcome hub
+  const userId = user?.id
+  const viewedSkillId = skill?.id
+  useEffect(() => {
+    if (userId !== undefined && viewedSkillId !== undefined) {
+      recordSkillView(userId, viewedSkillId)
+    }
+  }, [userId, viewedSkillId])
 
   function retry() {
     setLoading(true)
