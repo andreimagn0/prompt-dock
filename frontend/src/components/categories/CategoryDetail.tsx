@@ -89,7 +89,7 @@ export function CategoryDetail({ categoryId }: Props) {
                 <p className="text-sm text-muted-foreground">
                   {skills.length} {skills.length === 1 ? "skill" : "skills"}
                 </p>
-                <SkillGrid skills={skills} categories={[category]} />
+                <SkillGrid skills={skills} categories={[category]} from={`/categories/${categoryId}`} />
               </div>
             )}
           </>

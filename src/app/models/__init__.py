@@ -1,6 +1,7 @@
 """Import every model so each one registers on Base.metadata."""
 
 from app.models.category import Category
+from app.models.collection import Collection, CollectionItem
 from app.models.comment import Comment
 from app.models.fork import Fork
 from app.models.rating import Rating
@@ -13,6 +14,8 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "Category",
+    "Collection",
+    "CollectionItem",
     "Comment",
     "Fork",
     "Rating",

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 type Props = {
   skill: Skill
   categoryName?: string
+  from?: string // the page this card is on, so the skill page can link back
   // h3 when the card sits under a section heading, like on the welcome hub
   headingLevel?: "h2" | "h3"
 }
@@ -28,6 +29,7 @@ const TAG_PILL = "rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-m
 export function SkillCard({
   skill,
   categoryName,
+  from,
   headingLevel: Heading = "h2",
 }: Props) {
   const color = categoryColor(skill.category_id, categoryName)
@@ -47,7 +49,7 @@ export function SkillCard({
         <CardTitle>
           <Heading className="break-words">
             <Link
-              href={`/skills/${skill.id}`}
+              href={from ? `/skills/${skill.id}?from=${encodeURIComponent(from)}` : `/skills/${skill.id}`}
               className="outline-none after:absolute after:inset-0"
             >
               {skill.title}
