@@ -28,7 +28,7 @@ function RemixNode({ node, order }: { node: Node; order: number }) {
     <li className="min-w-0" style={{ animationDelay: `${Math.min(order * 35, 400)}ms` }}>
       <article className="animate-remix-node rounded-lg border bg-card p-3 shadow-sm transition-shadow hover:shadow-md">
         <Link href={`/skills/${node.id}`} className="font-semibold underline-offset-4 hover:underline">{node.title}</Link>
-        <p className="mt-1 text-xs text-muted-foreground">by @{node.username} ? version {node.version} ? {node.isPublic ? "Public" : "Private"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">by @{node.username} · version {node.version} · {node.isPublic ? "Public" : "Private"}</p>
       </article>
       {node.children.length > 0 && (
         <ul aria-label={`Forks of ${node.title}`} className="mt-3 ml-4 space-y-3 border-l-2 border-primary/30 pl-4 sm:ml-8 sm:pl-6">
@@ -88,7 +88,7 @@ export function SkillRemixGraph({ skill, directForks }: { skill: Skill; directFo
     <section className="space-y-4 rounded-xl border bg-muted/30 p-4" aria-labelledby="remix-graph-heading">
       <div className="flex items-center gap-2"><GitForkIcon aria-hidden="true" className="size-5" /><h2 id="remix-graph-heading" className="text-lg font-semibold">Skill remix graph</h2></div>
       <p className="text-sm text-muted-foreground">Follow the visible fork lineage. Select a skill to open its detail page. The nested list remains usable with a keyboard and on small screens.</p>
-      {loading ? <p role="status" className="text-sm text-muted-foreground">Loading visible descendants?</p> : (
+      {loading ? <p role="status" className="text-sm text-muted-foreground">Loading visible descendants...</p> : (
         <ul aria-label="Skill remix lineage" className="space-y-3"><RemixNode node={root} order={0} /></ul>
       )}
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
