@@ -30,6 +30,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { SkillGrid } from "./SkillGrid"
+import { categoryColor } from "@/lib/categoryColor"
+import { cn } from "@/lib/utils"
+
+const chipClass =
+  "h-9 rounded-full px-4 text-sm font-bold transition-[box-shadow,transform] duration-150 outline-none hover:-translate-y-px focus-visible:ring-3 focus-visible:ring-ring motion-reduce:hover:translate-y-0"
 
 const PAGE_SIZE = 10
 const ALL_CATEGORIES = "all"
@@ -166,9 +171,14 @@ export function SkillDiscovery() {
 
   return (
     <section className="space-y-6" aria-labelledby="discover-heading">
-      <h1 id="discover-heading" className="text-2xl font-semibold">
-        Discover Skills
-      </h1>
+      <div className="space-y-2">
+        <h1 id="discover-heading" className="text-4xl font-bold tracking-tight md:text-5xl">
+          Discover Skills
+        </h1>
+        <p className="text-lg text-muted-foreground">
+          Ready-made AI prompts, shared and remixed by people like you.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end">
         <form
@@ -176,7 +186,7 @@ export function SkillDiscovery() {
           onSubmit={handleSearch}
           className="flex flex-1 flex-col gap-2"
         >
-          <Label htmlFor="skill-search">Search skills</Label>
+          <Label htmlFor="skill-search" className="sr-only">Search skills</Label>
           <div className="flex gap-2">
             <Input
               id="skill-search"
@@ -202,7 +212,7 @@ export function SkillDiscovery() {
           </div>
         </form>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 md:hidden">
           <Label htmlFor="skill-category">Category</Label>
           <Select
             items={categoryItems}
@@ -226,8 +236,8 @@ export function SkillDiscovery() {
           </Select>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="skill-sort">Sort by</Label>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="skill-sort" className="shrink-0 text-muted-foreground">Sort by</Label>
           <Select
             items={SORT_OPTIONS}
             value={query.sort}
@@ -246,6 +256,43 @@ export function SkillDiscovery() {
           </Select>
         </div>
       </div>
+
+      {categories.length > 0 && (
+        <div
+          role="group"
+          aria-label="Filter by category"
+          className="hidden flex-wrap gap-2 md:flex"
+        >
+          <button
+            type="button"
+            aria-pressed={query.categoryId === undefined}
+            onClick={() => handleCategoryChange(ALL_CATEGORIES)}
+            className={cn(
+              chipClass,
+              query.categoryId === undefined
+                ? "bg-primary text-primary-foreground"
+                : "bg-card text-foreground ring-1 ring-border"
+            )}
+          >
+            All
+          </button>
+          {categories.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={query.categoryId === c.id}
+              onClick={() => handleCategoryChange(String(c.id))}
+              className={cn(
+                chipClass,
+                categoryColor(c.id, c.name).bg,
+                query.categoryId === c.id && "ring-2 ring-foreground"
+              )}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {categoriesError && (
         <ErrorState

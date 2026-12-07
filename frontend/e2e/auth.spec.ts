@@ -19,7 +19,7 @@ test("wrong password shows an error", async ({ page }) => {
     await page.getByRole("button", { name: "Log in" }).click()
 
     await expect(page.getByText("Incorrect username/email or password")).toBeVisible()
-    await expect(page).toHaveURL("/login")
+    await expect(page).toHaveURL(/\/login/)
 })
 
 test("new user can register", async ({ page }) => {

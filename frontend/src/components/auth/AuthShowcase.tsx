@@ -2,6 +2,7 @@
 
 import { useEffect, useState, ViewTransition } from "react"
 import { cn } from "@/lib/utils"
+import { categoryColor } from "@/lib/categoryColor"
 import { getCategories, type Category } from "@/api/categories"
 import { getSkills, type SkillList } from "@/api/skills"
 
@@ -27,12 +28,12 @@ export function AuthShowcase({ className }: { className?: string }) {
 
                 <div className="flex flex-wrap gap-2">
                 {categories.slice(0, 3).map((c) => (
-                    <span key={c.id} className="rounded-full border bg-background px-4 py-1 text-sm font-bold">
+                    <span key={c.id} className={cn("rounded-full border px-4 py-1 text-sm font-bold", categoryColor(c.id, c.name).bg, categoryColor(c.id, c.name).border)}>
                     {c.name}
                     </span>
                 ))}
                 {categories.length > 3 && (
-                    <span className="rounded-full border bg-background px-4 py-1 text-sm font-bold">
+                    <span className="rounded-full border bg-card px-4 py-1 text-sm font-bold">
                     + {categories.length - 3} more
                     </span>
                 )}
@@ -40,7 +41,7 @@ export function AuthShowcase({ className }: { className?: string }) {
 
                 <div className="flex flex-col gap-4">
                     {skills?.data.map((s) => (
-                        <div key={s.id} className="rounded-3xl border bg-card p-4">
+                        <div key={s.id} className="rounded-[20px] border bg-card p-4">
                             <p className="font-bold">“{s.title}”</p>
                             <p className="text-sm text-muted-foreground">{categoryName(s.category_id)}</p>
                         </div>

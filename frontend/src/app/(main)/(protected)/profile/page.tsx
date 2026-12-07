@@ -1,5 +1,7 @@
 "use client"
 
+import { ArrowLeftIcon } from "lucide-react"
+
 import { useEffect, useState, type SubmitEvent } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -11,6 +13,7 @@ import { getSavedSkills, type SavedSkill } from "@/api/community"
 import type { SkillList } from "@/api/skills"
 import { getCategories, type Category } from "@/api/categories"
 import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/button"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { Button } from "@/components/ui/button"
 import { LogoutButton } from "@/components/layout/LogoutButton"
@@ -34,17 +37,20 @@ export default function ProfilePage() {
     if (!user) return null
 
     const menuClass = (active: boolean) =>
-        cn("justify-start text-xl font-bold md:text-2xl", active && "text-muted-foreground")
+        cn("justify-start text-lg font-bold", active ? "bg-secondary text-secondary-foreground" : "text-muted-foreground")
 
     return (
         <div className="flex flex-col gap-8">
 
             {/* Banner */}
-            <section className="flex flex-col gap-6 rounded-3xl bg-secondary p-6 md:p-10">
-                <Link href="/" className="self-start">← Home</Link>
+            <section className="flex flex-col gap-6 rounded-[20px] bg-secondary p-6 md:px-10 md:py-8">
+                <Link href="/" className={cn(buttonVariants({ variant: "ghost" }), "-ml-4 self-start")}>
+                    <ArrowLeftIcon aria-hidden="true" />
+                    Home
+                </Link>
 
                 <div className="flex flex-col items-center gap-4 md:flex-row">
-                    <div className="flex size-28 items-center justify-center rounded-full border bg-background text-5xl font-bold">
+                    <div className="flex size-20 items-center justify-center rounded-full border-2 border-foreground bg-card font-heading text-4xl font-bold">
                         {user.username[0].toUpperCase()}
                     </div>
 
@@ -121,7 +127,7 @@ function ProfileOverview({ userId }: { userId: number }) {
         <div className="grid items-start gap-8 md:grid-cols-2">
 
             <section className="flex flex-col gap-3">
-                <h2 className="text-xl">Contributions</h2>
+                <h2 className="text-2xl font-semibold">Contributions</h2>
 
                 {contributions.data.length === 0 ? (
                     <EmptyState message="You haven't shared any skills yet." />

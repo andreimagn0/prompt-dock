@@ -37,8 +37,8 @@ export default function PublicProfilePage() {
         <div className="flex flex-col gap-8">
 
             {/* Banner */}
-            <section className="flex flex-col items-center gap-4 rounded-3xl bg-secondary p-6 md:flex-row md:p-10">
-                <div className="flex size-28 items-center justify-center rounded-full border bg-background text-5xl font-bold">
+            <section className="flex flex-col items-center gap-4 rounded-[20px] bg-secondary p-6 md:flex-row md:p-10">
+                <div className="flex size-20 items-center justify-center rounded-full border-2 border-foreground bg-card font-heading text-4xl font-bold">
                     {profile.username[0].toUpperCase()}
                 </div>
 
@@ -50,7 +50,7 @@ export default function PublicProfilePage() {
 
             {/* Skills */}
             <section className="flex flex-col gap-3">
-                <h2 className="text-xl">Contributions ({skills.total})</h2>
+                <h2 className="text-2xl font-semibold">Contributions ({skills.total})</h2>
 
                 {skills.data.length === 0 ? (
                     <EmptyState message="No public skills yet." />

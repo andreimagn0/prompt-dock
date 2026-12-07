@@ -282,7 +282,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
           {versions.length > 0 && (
             <ul className="space-y-3">
               {versions.map((version) => (
-                <li key={version.id} className="rounded-md bg-muted p-3">
+                <li key={version.id} className="rounded-lg bg-muted p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">
                       Version {version.version_number}: {version.title}
@@ -301,7 +301,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
                       <summary className="cursor-pointer text-sm">
                         View version content
                       </summary>
-                      <pre className="mt-2 whitespace-pre-wrap break-words rounded-md bg-background p-3 text-sm">
+                      <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-background p-3 text-sm">
                         {version.content}
                       </pre>
                     </details>
@@ -320,71 +320,12 @@ export function SkillCommunity({ skill, children, details }: Props) {
       </div>
 
       <aside className="space-y-4 lg:row-span-2" aria-label="Community">
-        <section className="space-y-3 rounded-xl border p-4">
-          <h2 className="font-semibold">Rating</h2>
-          <p className="text-sm text-muted-foreground">
-            Average rating:{" "}
-            {average === null
-              ? "Not rated yet"
-              : `${average.toFixed(1)} out of 5`}
-          </p>
-
-          {user ? (
-            <>
-              <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-label={`${value} star${value === 1 ? "" : "s"}`}
-                    aria-pressed={rating === value}
-                    onClick={() => setRating(value)}
-                    className={`rounded p-1 text-2xl ${
-                      rating >= value ? "text-yellow-500" : "text-muted-foreground"
-                    }`}
-                  >
-                    {rating >= value ? "★" : "☆"}
-                  </button>
-                ))}
-              </div>
-              {myRating > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  You rated this {myRating} out of 5.
-                </p>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={submitRating}
-                disabled={rating < 1 || rating === myRating || ratingPending}
-              >
-                {ratingPending
-                  ? "Submitting..."
-                  : myRating > 0
-                    ? "Update rating"
-                    : "Submit rating"}
-              </Button>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Log in to rate this skill.
-            </p>
-          )}
-
-          {ratingMessage && (
-            <p className="text-sm" role="status">
-              {ratingMessage}
-            </p>
-          )}
-        </section>
-
-        <section className="space-y-3 rounded-xl border p-4">
+        <section className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Save and fork</h2>
           {user ? (
             <div className="flex flex-col gap-2">
               <Button
                 type="button"
-                variant="outline"
                 onClick={toggleSave}
                 disabled={savePending}
               >
@@ -430,7 +371,65 @@ export function SkillCommunity({ skill, children, details }: Props) {
           )}
         </section>
 
-        <section className="space-y-3 rounded-xl border p-4">
+        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+          <h2 className="font-semibold">Rating</h2>
+          <p className="text-sm text-muted-foreground">
+            Average rating:{" "}
+            {average === null
+              ? "Not rated yet"
+              : `${average.toFixed(1)} out of 5`}
+          </p>
+
+          {user ? (
+            <>
+              <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                    aria-pressed={rating === value}
+                    onClick={() => setRating(value)}
+                    className={`rounded p-1 text-2xl ${
+                      rating >= value ? "text-[#f5b301]" : "text-muted-foreground"
+                    }`}
+                  >
+                    {rating >= value ? "★" : "☆"}
+                  </button>
+                ))}
+              </div>
+              {myRating > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  You rated this {myRating} out of 5.
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={submitRating}
+                disabled={rating < 1 || rating === myRating || ratingPending}
+              >
+                {ratingPending
+                  ? "Submitting..."
+                  : myRating > 0
+                    ? "Update rating"
+                    : "Submit rating"}
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Log in to rate this skill.
+            </p>
+          )}
+
+          {ratingMessage && (
+            <p className="text-sm" role="status">
+              {ratingMessage}
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Forks</h2>
           {forksError ? (
             <p className="text-sm text-destructive" role="alert">
@@ -465,7 +464,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
           )}
         </section>
 
-        <section className="rounded-xl border p-4">
+        <section className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="sr-only">Details</h2>
           {details}
         </section>

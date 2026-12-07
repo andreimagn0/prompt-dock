@@ -8,6 +8,7 @@ import { getUser } from "@/api/users"
 import { getCategories } from "@/api/categories"
 import { SkillDetail } from "@/components/skills/SkillDetail"
 import { getRecentlyViewed } from "@/lib/recentlyViewed"
+import { categoryColor } from "@/lib/categoryColor"
 
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
@@ -129,6 +130,32 @@ describe("SkillDetail", () => {
     expect(screen.getByText("Last updated")).toBeTruthy()
     expect(screen.queryByText("Private")).toBeNull()
     expect(getSkill).toHaveBeenCalledWith(7, expect.anything())
+  })
+
+  it("puts the header on a band in the skill's category colour", async () => {
+    renderDetail()
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Budget my month" })
+
+    expect(heading.closest("header")?.className).toContain(categoryColor(2).surface)
+  })
+
+  it("colours the header by the category's name once it loads", async () => {
+    renderDetail()
+
+    await screen.findByRole("link", { name: "Finance" })
+    const heading = screen.getByRole("heading", { level: 1, name: "Budget my month" })
+
+    expect(heading.closest("header")?.className).toContain(categoryColor(2, "Finance").surface)
+  })
+
+  it("lists Save and fork before Rating in the side panel", async () => {
+    renderDetail()
+
+    const panel = await screen.findByRole("complementary", { name: "Community" })
+    const headings = within(panel).getAllByRole("heading").map((h) => h.textContent)
+
+    expect(headings.indexOf("Save and fork")).toBeLessThan(headings.indexOf("Rating"))
   })
 
   it("links to the owner's public profile", async () => {
