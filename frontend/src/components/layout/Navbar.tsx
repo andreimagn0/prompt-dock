@@ -9,6 +9,7 @@ import { LogoutButton } from "@/components/layout/LogoutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { Logo } from "@/components/layout/Logo"
 import { cn } from "@/lib/utils"
+import { NotificationBell } from "@/components/notifications/NotificationBell"
 import {
   Sheet,
   SheetContent,
@@ -59,6 +60,8 @@ function NavLinks() {
             <NavLink href="/skills/new" className={navLinkClass}>
               New skill
             </NavLink>
+
+            <NotificationBell />
 
             <NavLink href="/profile" className={navLinkClass}>
               {user.username}

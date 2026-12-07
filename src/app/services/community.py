@@ -10,6 +10,7 @@ from app.models.saved_skill import SavedSkill
 from app.models.skill import Skill
 from app.models.skill_version import SkillVersion
 from app.repository.community import CommunityRepository
+from app.services.notification import NotificationService
 from app.schemas.community import (
     CommentCreate,
     CommentUpdate,
@@ -31,6 +32,7 @@ class CommunityService:
     def __init__(self, db: Session):
         self.db = db
         self.repo = CommunityRepository(db)
+        self.notifications = NotificationService(db)
 
     def list_comments(self, skill_id: int):
         self._require_skill(skill_id)
@@ -39,13 +41,24 @@ class CommunityService:
     def create_comment(
         self, skill_id: int, user_id: int, data: CommentCreate
     ):
-        self._require_skill(skill_id)
+        skill = self._require_skill(skill_id)
+
         comment = Comment(
             skill_id=skill_id,
             user_id=user_id,
             content=data.content,
         )
-        return self.repo.add(comment)
+        comment = self.repo.add(comment)
+
+        self.notifications.create_event(
+            event_type="comment",
+            actor_id=user_id,
+            recipient_id=skill.user_id,
+            target_skill_id=skill.id,
+            event_key=f"comment:{comment.id}",
+        )
+
+        return comment
 
     def update_comment(
         self, comment_id: int, user_id: int, data: CommentUpdate
@@ -67,8 +80,18 @@ class CommunityService:
     ):
         """PUT semantics: one rating per user per skill, replaced on repeat."""
 
-        self._require_visible_skill(skill_id, user_id)
-        return self.repo.upsert_rating(skill_id, user_id, data.value)
+        skill = self._require_visible_skill(skill_id, user_id)
+        rating = self.repo.upsert_rating(skill_id, user_id, data.value)
+
+        self.notifications.create_event(
+            event_type="rating",
+            actor_id=user_id,
+            recipient_id=skill.user_id,
+            target_skill_id=skill.id,
+            event_key=f"rating:{rating.id}",
+        )
+
+        return rating
 
     def get_my_rating(self, skill_id: int, user_id: int):
         """The user's own rating for a skill, or None if they haven't rated it."""
@@ -165,9 +188,20 @@ class CommunityService:
 
         if forked_skill_id is None:
             try:
-                return self.repo.create_fork_copy(
+                fork = self.repo.create_fork_copy(
                     original, user_id, fork_title(original.title)
                 )
+
+                self.notifications.create_event(
+                    event_type="fork",
+                    actor_id=user_id,
+                    recipient_id=original.user_id,
+                    target_skill_id=original.id,
+                    event_key=f"fork:{fork.id}",
+                )
+
+                return fork
+
             except IntegrityError:
                 raise HTTPException(
                     status_code=409, detail="Could not create fork."
@@ -191,7 +225,18 @@ class CommunityService:
             )
 
         try:
-            return self.repo.link_fork(original, forked, user_id)
+            fork = self.repo.link_fork(original, forked, user_id)
+
+            self.notifications.create_event(
+                event_type="fork",
+                actor_id=user_id,
+                recipient_id=original.user_id,
+                target_skill_id=original.id,
+                event_key=f"fork:{fork.id}",
+            )
+
+            return fork
+
         except IntegrityError:
             raise HTTPException(
                 status_code=409, detail="Could not create fork."
