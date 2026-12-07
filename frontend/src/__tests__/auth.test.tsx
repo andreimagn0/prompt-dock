@@ -100,7 +100,7 @@ describe("AuthProvider", () => {
         expect(localStorage.length).toBe(0)
     })
 
-    it("logs out, asking the backend to clear the cookie", async () => {
+    it("logs out, asking the backend to clear the cookie, and goes home", async () => {
         jest.mocked(getMe).mockResolvedValue(alice)
         renderWithAuth(<Navbar />)
 
@@ -110,6 +110,7 @@ describe("AuthProvider", () => {
         expect((await screen.findAllByRole("link", { name: "Log in" })).length).toBeGreaterThan(0)
         expect(screen.queryByRole("link", { name: "alice" })).toBeNull()
         expect(logout).toHaveBeenCalledTimes(1)
+        expect(mockReplace).toHaveBeenCalledWith("/")
     })
 
     it("logs out and goes to /login when the session expires", async () => {
@@ -169,6 +170,24 @@ describe("ProtectedLayout", () => {
 
         expect(await screen.findByText("Secret page")).toBeTruthy()
         expect(mockReplace).not.toHaveBeenCalled()
+    })
+
+    it("goes home, not to log in, when the user logs out on a protected page", async () => {
+        window.history.pushState({}, "", "/profile")
+        jest.mocked(getMe).mockResolvedValue(alice)
+        renderWithAuth(
+            <>
+                <Navbar />
+                <ProtectedLayout><p>Secret page</p></ProtectedLayout>
+            </>
+        )
+        await screen.findByText("Secret page")
+
+        fireEvent.click(screen.getAllByRole("button", { name: "Logout" })[0])
+        fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"))
+        expect(mockReplace).not.toHaveBeenCalledWith("/login?next=%2Fprofile")
     })
 
     it("waits for the user to load before deciding to redirect", async () => {

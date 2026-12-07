@@ -179,7 +179,7 @@ export function SkillDetail({ skillId, from }: Props) {
               )}
             </header>
 
-            <SkillActionBar skill={skill} isOwner={user?.id === skill.user_id} />
+            <SkillActionBar skill={skill} isOwner={user?.id === skill.user_id} loggedIn={user !== null} />
             <SkillShareCard skill={skill} categoryName={categoryName} />
 
             <SkillCommunity

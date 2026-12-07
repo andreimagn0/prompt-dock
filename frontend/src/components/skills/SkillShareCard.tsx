@@ -13,14 +13,14 @@ export function SkillShareCard({ skill, categoryName }: { skill: Skill; category
 
   useEffect(() => {
     if (!skill.is_public) return
-    const value = window.location.href
+    const value = shareUrl(skill.id)
     QRCode.toDataURL(value, { width: 256, margin: 1, errorCorrectionLevel: "M" })
       .then(setQr)
       .catch(() => setMessage("Unable to create a QR code for this link."))
   }, [skill.id, skill.is_public])
 
   async function share() {
-    const url = window.location.href
+    const url = shareUrl(skill.id)
     if (navigator.share) {
       try {
         await navigator.share({ title: skill.title, text: skill.description, url })
@@ -35,7 +35,7 @@ export function SkillShareCard({ skill, categoryName }: { skill: Skill; category
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      await navigator.clipboard.writeText(shareUrl(skill.id))
       setMessage("Link copied.")
     } catch {
       setMessage("Clipboard access failed. Please copy the address from your browser.")
@@ -126,4 +126,9 @@ function wrapText(context: CanvasRenderingContext2D, text: string, maxWidth: num
 
 function slug(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "skill"
+}
+
+// The plain skill link, without the page's ?from= back link
+function shareUrl(id: number) {
+  return `${window.location.origin}/skills/${id}`
 }
