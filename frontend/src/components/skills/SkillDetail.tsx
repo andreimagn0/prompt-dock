@@ -23,6 +23,7 @@ import { ForkedFrom } from "./ForkedFrom"
 import { SkillAuthor } from "./SkillAuthor"
 import { SkillCommunity } from "./SkillCommunity"
 import { PromptText } from "./PromptText"
+import { SkillShareCard } from "./SkillShareCard"
 
 type Props = { skillId: number }
 
@@ -176,6 +177,8 @@ export function SkillDetail({ skillId }: Props) {
                 </div>
               )}
             </header>
+
+            <SkillShareCard skill={skill} categoryName={categoryName} />
 
             <SkillCommunity
               skill={skill}

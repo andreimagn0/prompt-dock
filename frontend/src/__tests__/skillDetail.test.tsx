@@ -124,7 +124,7 @@ describe("SkillDetail", () => {
       })
     ).toBeTruthy()
 
-    expect(screen.getByText("Builds a monthly budget")).toBeTruthy()
+    expect(screen.getAllByText("Builds a monthly budget")).toHaveLength(2)
     expect(screen.getByText("You are a budgeting assistant.")).toBeTruthy()
     expect(screen.getByText("3")).toBeTruthy()
     expect(screen.getByText("Created")).toBeTruthy()

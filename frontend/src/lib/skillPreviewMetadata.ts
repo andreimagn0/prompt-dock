@@ -35,7 +35,18 @@ export async function getSkillPreviewMetadata(
     }
 
     const author = skill.author?.username ? ` by @${skill.author.username}` : ""
-    const category = skill.category_id ? `Category #${skill.category_id}` : "AI skill"
+    let category = skill.category_id ? `Category #${skill.category_id}` : "AI skill"
+    if (skill.category_id) {
+      try {
+        const categoryResponse = await request(`${apiBase.replace(/\/$/, "")}/categories/${skill.category_id}`, { next: { revalidate: 60 } })
+        if (categoryResponse.ok) {
+          const categoryData = (await categoryResponse.json()) as { name?: string }
+          if (categoryData.name) category = categoryData.name
+        }
+      } catch {
+        // Keep the category ID fallback when its public name is unavailable.
+      }
+    }
     const description = `${skill.description} · ${category}${author}`
     const title = `${skill.title} | Prompt-Dock`
     const url = `/skills/${id}`
