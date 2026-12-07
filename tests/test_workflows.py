@@ -34,11 +34,12 @@ def test_workflow_persists_order_and_is_private_to_its_owner(client: TestClient,
         second = make_skill(session, owner, category)
         token = headers(owner)
         visitor_token = headers(visitor)
+        first_id, second_id = first.id, second.id
 
     created = client.post("/api/v1/workflows", headers=token, json={
         "title": "Research then summarize",
         "description": "Two ordered steps",
-        "steps": [{"skill_id": first.id, "name": "Research"}, {"skill_id": second.id, "name": "Summarize"}],
+        "steps": [{"skill_id": first_id, "name": "Research"}, {"skill_id": second_id, "name": "Summarize"}],
     })
     assert created.status_code == 201
     workflow_id = created.json()["id"]
