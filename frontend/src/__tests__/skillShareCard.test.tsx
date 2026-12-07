@@ -23,7 +23,10 @@ describe("SkillShareCard", () => {
     expect(await screen.findByRole("img", { name: "QR code linking to Research assistant" })).toBeTruthy()
     expect(screen.getByText("by @alice · Research")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href)
+    // the plain skill link, without the page's ?from= back link
+    const link = `${window.location.origin}/skills/42`
+    expect(QRCode.toDataURL).toHaveBeenCalledWith(link, expect.anything())
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(link)
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Link copied."))
   })
 
