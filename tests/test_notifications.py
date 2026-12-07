@@ -335,3 +335,39 @@ def test_notification_can_be_deleted_only_by_owner(
     )
 
     assert remaining.json() == []
+
+def test_clear_all_removes_only_your_notifications(
+    client: TestClient,
+    session: Session,
+) -> None:
+    owner = make_user(session, "owner")
+    actor = make_user(session, "actor")
+    owner_skill = make_skill(session, owner)
+    actor_skill = Skill(
+        title="Actor skill",
+        description="Another skill",
+        content="Another prompt",
+        user_id=actor.id,
+        category_id=owner_skill.category_id,
+        is_public=True,
+    )
+    session.add(actor_skill)
+    session.commit()
+
+    for content in ("First", "Second"):
+        client.post(
+            f"/community/skills/{owner_skill.id}/comments",
+            json={"content": content},
+            headers=auth(actor),
+        )
+    client.post(
+        f"/community/skills/{actor_skill.id}/comments",
+        json={"content": "Back at you"},
+        headers=auth(owner),
+    )
+
+    cleared = client.delete("/notifications", headers=auth(owner))
+
+    assert cleared.status_code == 204
+    assert client.get("/notifications", headers=auth(owner)).json() == []
+    assert len(client.get("/notifications", headers=auth(actor)).json()) == 1

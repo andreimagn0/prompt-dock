@@ -60,3 +60,6 @@ class NotificationService:
             )
 
         self.repo.delete(notification)
+
+    def clear_all(self, user_id: int):
+        self.repo.delete_all(user_id)

@@ -57,6 +57,14 @@ def mark_all_notifications_read(
     NotificationService(db).mark_all_read(current_user.id)
 
 
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+def clear_notifications(
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    NotificationService(db).clear_all(current_user.id)
+
+
 @router.delete(
     "/{notification_id}",
     status_code=status.HTTP_204_NO_CONTENT,

@@ -6,6 +6,7 @@ import { BellIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
+  clearNotifications,
   getNotifications,
   getUnreadNotificationCount,
   markAllNotificationsRead,
@@ -95,6 +96,12 @@ export function NotificationBell() {
     setUnreadCount(0)
   }
 
+  async function handleClearAll() {
+    await clearNotifications()
+    setNotifications([])
+    setUnreadCount(0)
+  }
+
   return (
     <div className="relative">
       <Button
@@ -121,15 +128,22 @@ export function NotificationBell() {
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-semibold">Notifications</h2>
 
-            {unreadCount > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleMarkAllRead}
-              >
-                Mark all read
-              </Button>
-            )}
+            <div className="flex gap-1">
+              {unreadCount > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleMarkAllRead}
+                >
+                  Mark all read
+                </Button>
+              )}
+              {notifications.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={handleClearAll}>
+                  Clear all
+                </Button>
+              )}
+            </div>
           </div>
 
           {notifications.length === 0 ? (
