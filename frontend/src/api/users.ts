@@ -23,3 +23,7 @@ export const getUserSkills = (
     id: number | string, 
     params?: { limit?: number }
 ) =>  api.get<SkillList>(`/users/${id}/skills`, {params }).then((r) => r.data)
+
+// GET /users/me/skills: the logged-in user's own skills, private ones included, newest first
+export const getMySkills = (params?: { page?: number; limit?: number }) =>
+    api.get<SkillList>("/users/me/skills", { params }).then((r) => r.data)

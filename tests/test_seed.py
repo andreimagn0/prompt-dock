@@ -18,11 +18,22 @@ from app.models import (
     SavedSkill,
     Skill,
     SkillVersion,
+    Tag,
     User,
 )
 from app.seed import DEV_PASSWORD, seed
 
-MODELS = [Category, Comment, Fork, Rating, SavedSkill, Skill, SkillVersion, User]
+MODELS = [
+    Category,
+    Comment,
+    Fork,
+    Rating,
+    SavedSkill,
+    Skill,
+    SkillVersion,
+    Tag,
+    User,
+]
 
 
 @pytest.fixture
@@ -77,6 +88,7 @@ def test_seed_covers_every_feature(session: Session) -> None:
     assert c["saved_skills"] >= 1
     assert c["comments"] >= 1
     assert c["skill_versions"] >= 2
+    assert c["tags"] >= 3
 
     public = session.scalar(select(func.count()).where(Skill.is_public.is_(True)))
     private = session.scalar(select(func.count()).where(Skill.is_public.is_(False)))
@@ -114,6 +126,34 @@ def test_forks_point_at_their_originals(session: Session) -> None:
     assert plain.parent_skill.title == "Tone control for emails"
     assert plain.content == plain.parent_skill.content
     assert plain.user.username == "carol"
+
+
+def test_skills_are_tagged_and_forks_copy_their_tags(session: Session) -> None:
+    seed(session)
+
+    assert [t.name for t in skill(session, "Code review checklist").tags] == [
+        "checklist",
+        "code-review",
+        "debugging",
+    ]
+    # several skills share a tag, so filtering by it shows more than one
+    beginner = session.scalars(select(Tag).filter_by(name="beginner")).one()
+    assert len(beginner.skills) >= 3
+
+    plain = skill(session, "Tone control for emails (Fork)")
+    assert plain.tags == plain.parent_skill.tags
+
+
+def test_removed_tags_are_not_added_back(session: Session) -> None:
+    seed(session)
+    budget = skill(session, "Budget my month")
+    budget.tags = []
+    session.commit()
+
+    seed(session)
+    session.expire_all()
+
+    assert skill(session, "Budget my month").tags == []
 
 
 def test_versions_match_the_skill(session: Session) -> None:
@@ -208,6 +248,7 @@ def test_same_titled_user_skill_is_not_turned_into_a_fork(session: Session) -> N
         select(Fork).where(Fork.forked_skill_id == own.id)
     ).first() is None
     assert own.description == "Mine"
+    assert own.tags == []
 
 
 def test_seed_is_skipped_outside_development(monkeypatch, capsys) -> None:

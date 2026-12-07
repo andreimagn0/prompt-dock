@@ -20,20 +20,29 @@ import {
   checkSkillQuality,
   openRecommendations,
 } from "@/lib/skillQuality"
+import { addTags } from "@/lib/tags"
 import { getSkillMutationError } from "./skillErrors"
 import { SkillQualityChecklist } from "./SkillQualityChecklist"
+import { TagInput } from "./TagInput"
 
-type Field = "title" | "description" | "content" | "category"
+type Field = "title" | "description" | "content" | "category" | "tags"
 type FieldErrors = Partial<Record<Field, string>>
 
 // Checked in this order so focus lands on the first problem in the form
-const FIELD_ORDER: Field[] = ["title", "description", "content", "category"]
+const FIELD_ORDER: Field[] = [
+  "title",
+  "description",
+  "content",
+  "category",
+  "tags",
+]
 
 const FIELD_IDS: Record<Field, string> = {
   title: "skill-title",
   description: "skill-description",
   content: "skill-content",
   category: "skill-category",
+  tags: "skill-tags",
 }
 
 const ACKNOWLEDGE_ID = "skill-acknowledge-recommendations"
@@ -44,6 +53,9 @@ type Values = {
   content: string
   categoryId: string
   isPublic: boolean
+  tags: string[]
+  // typed in the tag box but not added yet
+  tagDraft: string
 }
 
 function validate(values: Values): FieldErrors {
@@ -54,6 +66,8 @@ function validate(values: Values): FieldErrors {
   if (!values.description.trim()) errors.description = "Enter a description."
   if (!values.content.trim()) errors.content = "Enter the skill content."
   if (!values.categoryId) errors.category = "Choose a category."
+  const tagError = addTags(values.tags, values.tagDraft).error
+  if (tagError) errors.tags = tagError
   return errors
 }
 
@@ -82,6 +96,8 @@ export function SkillForm({
     content: initialValues?.content ?? "",
     categoryId: initialValues ? String(initialValues.category_id) : "",
     isPublic: initialValues?.is_public ?? true,
+    tags: initialValues?.tags ?? [],
+    tagDraft: "",
   })
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState("")
@@ -128,6 +144,25 @@ export function SkillForm({
     })
   }
 
+  // Add the typed tags, or show why they can't be added
+  function commitTagDraft() {
+    const { tags, error } = addTags(values.tags, values.tagDraft)
+    if (error) {
+      setFieldErrors((prev) => ({ ...prev, tags: error }))
+      return
+    }
+    setValues((prev) => ({ ...prev, tags, tagDraft: "" }))
+    clearError("tags")
+  }
+
+  function removeTag(tag: string) {
+    update(
+      "tags",
+      values.tags.filter((t) => t !== tag)
+    )
+    clearError("tags")
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
@@ -156,6 +191,8 @@ export function SkillForm({
         content: values.content,
         category_id: Number(values.categoryId),
         is_public: values.isPublic,
+        // includes anything still in the tag box; validate() checked it
+        tags: addTags(values.tags, values.tagDraft).tags,
       })
     } catch (err) {
       setFormError(getSkillMutationError(err))
@@ -266,6 +303,19 @@ export function SkillForm({
           </Select>
           {fieldError("category")}
         </div>
+
+        <TagInput
+          id={FIELD_IDS.tags}
+          tags={values.tags}
+          draft={values.tagDraft}
+          error={fieldErrors.tags}
+          onDraftChange={(draft) => {
+            update("tagDraft", draft)
+            clearError("tags")
+          }}
+          onCommit={commitTagDraft}
+          onRemove={removeTag}
+        />
 
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-sm font-medium">Visibility</legend>

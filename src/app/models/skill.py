@@ -10,6 +10,7 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.category import Category
+    from app.models.tag import Tag
     from app.models.user import User
 
 
@@ -46,6 +47,10 @@ class Skill(Base):
 
     user: Mapped["User"] = relationship(back_populates="skills")
     category: Mapped["Category"] = relationship(back_populates="skills")
+    # alphabetical, so responses list tags in the same order every time
+    tags: Mapped[list["Tag"]] = relationship(
+        secondary="skill_tags", back_populates="skills", order_by="Tag.name"
+    )
 
     # Parent skill and its forks
     parent_skill: Mapped["Skill | None"] = relationship(

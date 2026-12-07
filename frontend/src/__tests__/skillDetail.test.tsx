@@ -7,6 +7,8 @@ import { createFork, createVersion, getForks, getMyRating, getVersions, rateSkil
 import { getUser } from "@/api/users"
 import { getCategories } from "@/api/categories"
 import { SkillDetail } from "@/components/skills/SkillDetail"
+import { getRecentlyViewed } from "@/lib/recentlyViewed"
+import { categoryColor } from "@/lib/categoryColor"
 
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
@@ -51,6 +53,7 @@ const skill: Skill = {
   author: { id: 1, username: "alice" },
   category_id: 2,
   is_public: true,
+  tags: [],
   average_rating: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-02-01T00:00:00Z",
@@ -130,6 +133,32 @@ describe("SkillDetail", () => {
     expect(getSkill).toHaveBeenCalledWith(7, expect.anything())
   })
 
+  it("puts the header on a band in the skill's category colour", async () => {
+    renderDetail()
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Budget my month" })
+
+    expect(heading.closest("header")?.className).toContain(categoryColor(2).surface)
+  })
+
+  it("colours the header by the category's name once it loads", async () => {
+    renderDetail()
+
+    await screen.findByRole("link", { name: "Finance" })
+    const heading = screen.getByRole("heading", { level: 1, name: "Budget my month" })
+
+    expect(heading.closest("header")?.className).toContain(categoryColor(2, "Finance").surface)
+  })
+
+  it("lists Save and fork before Rating in the side panel", async () => {
+    renderDetail()
+
+    const panel = await screen.findByRole("complementary", { name: "Community" })
+    const headings = within(panel).getAllByRole("heading").map((h) => h.textContent)
+
+    expect(headings.indexOf("Save and fork")).toBeLessThan(headings.indexOf("Rating"))
+  })
+
   it("links to the owner's public profile", async () => {
     renderDetail()
 
@@ -146,6 +175,33 @@ describe("SkillDetail", () => {
     })
 
     expect(category.getAttribute("href")).toBe("/categories/2")
+  })
+
+  it("links each tag to skills with that tag", async () => {
+    jest
+      .mocked(getSkill)
+      .mockResolvedValue({ ...skill, tags: ["budgeting", "code-review"] })
+
+    renderDetail()
+
+    const tags = within(await screen.findByRole("list", { name: "Tags" }))
+    expect(
+      tags
+        .getByRole("link", { name: "Skills tagged budgeting" })
+        .getAttribute("href")
+    ).toBe("/discover?tag=budgeting")
+    expect(
+      tags
+        .getByRole("link", { name: "Skills tagged code-review" })
+        .getAttribute("href")
+    ).toBe("/discover?tag=code-review")
+  })
+
+  it("shows no tag list for an untagged skill", async () => {
+    renderDetail()
+
+    await screen.findByRole("heading", { name: "Budget my month" })
+    expect(screen.queryByRole("list", { name: "Tags" })).toBeNull()
   })
 
   it("falls back to the ID when the category can't be loaded", async () => {
@@ -426,5 +482,33 @@ it("does not ask for a rating when logged out", async () => {
     ).toBeTruthy()
 
     expect(getSkill).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("SkillDetail recently viewed", () => {
+  it("adds the skill to the logged-in user's history", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+
+    renderDetail()
+
+    await screen.findByRole("heading", { level: 1, name: "Budget my month" })
+    await waitFor(() => expect(getRecentlyViewed(1)).toEqual([7]))
+  })
+
+  it("records nothing for logged-out visitors", async () => {
+    renderDetail()
+
+    await screen.findByRole("heading", { level: 1, name: "Budget my month" })
+    expect(localStorage.length).toBe(0)
+  })
+
+  it("records nothing when the skill can't be loaded", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
+    jest.mocked(getSkill).mockRejectedValue(httpError(404))
+
+    renderDetail()
+
+    await screen.findByRole("heading", { name: "Skill not found" })
+    expect(getRecentlyViewed(1)).toEqual([])
   })
 })

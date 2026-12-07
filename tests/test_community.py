@@ -21,6 +21,7 @@ from app.models import (
     SavedSkill,
     Skill,
     SkillVersion,
+    Tag,
     User,
 )
 from app.repository import community as community_repository
@@ -432,6 +433,24 @@ def test_fork_copy_is_readable_through_skill_api(
     assert response.json()["parent_skill_id"] == original.id
     assert response.json()["user_id"] == other.id
     assert response.json()["average_rating"] is None
+
+
+def test_fork_copies_tags_without_moving_them(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session, "andrei")
+    other = make_user(session, "fadi")
+    original = make_skill(session, owner, make_category(session))
+    original.tags = [Tag(name="email"), Tag(name="writing")]
+    session.commit()
+
+    forked_id = fork(client, other, original.id).json()["forked_skill_id"]
+    response = client.get(f"/skills/{forked_id}")
+
+    assert response.json()["tags"] == ["email", "writing"]
+    assert client.get(f"/skills/{original.id}").json()["tags"] == ["email", "writing"]
+    # both skills share the same two tag rows
+    assert count(session, Tag) == 2
 
 
 def test_fork_does_not_copy_ratings_saves_comments_or_versions(

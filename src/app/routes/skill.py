@@ -13,6 +13,7 @@ from app.repository.skill import (
     update_skill,
 )
 from app.schemas.skill import SkillCreate, SkillList, SkillResponse, SkillUpdate
+from app.schemas.tag import MAX_TAGS_PER_SKILL, TagName
 
 router = APIRouter()
 
@@ -31,14 +32,21 @@ def get_owned_skill(db: DbSession, skill_id: int, user: User) -> Skill:
 
 
 # GET /skills: browse, search, filter, sort, and page through public skills
-# rating and trending are in the API spec but need reviews; they return 400 for now
+# search matches title, description, category name, and tag names
+# tag can repeat (?tag=python&tag=testing); a skill must have every tag given
+# sort: newest, oldest, title, updated (recently updated), rating (highest
+# rated), popular (saves + ratings + forks)
+# trending is in the API spec but needs usage data (issue #117); 400 for now
 
 @router.get("/skills")
 def browse_skills(
     db: DbSession,
     search: str | None = None,
-    category_id: int | None = None,
-    sort: Literal["newest", "oldest", "title", "rating", "trending"] = "newest",
+    category_id: Annotated[int | None, Query(ge=1)] = None,
+    tag: Annotated[list[TagName], Query(max_length=MAX_TAGS_PER_SKILL)] = [],
+    sort: Literal[
+        "newest", "oldest", "title", "updated", "rating", "popular", "trending"
+    ] = "newest",
     page: Annotated[int, Query(ge=1)] = 1,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
 ) -> SkillList:
@@ -47,6 +55,7 @@ def browse_skills(
             db,
             search=search,
             category_id=category_id,
+            tags=tag,
             sort=sort,
             page=page,
             limit=limit,

@@ -13,6 +13,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { SkillBreadcrumb } from "./SkillBreadcrumb"
 import { SkillNotFound } from "./SkillNotFound"
+import { PromptText } from "./PromptText"
+import { StarIcon } from "lucide-react"
 
 type Props = { skillId: number }
 type Sort = "rated" | "new"
@@ -31,11 +33,17 @@ function sortForks(forks: ForkedSkill[], sort: Sort) {
 }
 
 function stars(rating: number | null) {
-  return rating === null ? "No ratings yet" : `★${rating.toFixed(1)}`
+  if (rating === null) return "No ratings yet"
+  return (
+    <span className="inline-flex items-center gap-1">
+      <StarIcon className="size-4 fill-[#f5b301] text-[#f5b301]" aria-hidden="true" />
+      {rating.toFixed(1)}
+    </span>
+  )
 }
 
 const contentBox =
-  "min-h-40 rounded-[15px] border-[3px] border-foreground bg-muted p-4 font-mono text-sm break-words whitespace-pre-wrap"
+  "min-h-40 rounded-[20px] border-[1.5px] bg-card p-5"
 
 // All forks of a skill: pick one on the left to compare it with the original.
 export function SkillForks({ skillId }: Props) {
@@ -134,8 +142,8 @@ export function SkillForks({ skillId }: Props) {
                     aria-pressed={sort === option.value}
                     onClick={() => setSort(option.value)}
                     className={cn(
-                      "rounded-full border border-foreground px-4 py-1.5 text-xs font-bold",
-                      sort === option.value && "bg-foreground text-background"
+                      "rounded-lg border-2 bg-card px-4 py-1.5 text-xs font-bold",
+                      sort === option.value && "border-primary bg-primary text-primary-foreground"
                     )}
                   >
                     {option.label}
@@ -151,7 +159,7 @@ export function SkillForks({ skillId }: Props) {
                       aria-pressed={fork.id === selected?.id}
                       onClick={() => setSelectedId(fork.id)}
                       className={cn(
-                        "w-full rounded-[15px] border-2 border-foreground px-4 py-2 text-left",
+                        "w-full rounded-[20px] border-2 bg-card px-4 py-3 text-left hover:border-primary/50",
                         fork.id === selected?.id && "border-primary bg-secondary"
                       )}
                     >
@@ -171,7 +179,7 @@ export function SkillForks({ skillId }: Props) {
 
         {selected && (
           <section
-            className="min-w-0 space-y-4 lg:border-l lg:border-foreground lg:pl-8"
+            className="min-w-0 space-y-4 lg:border-l lg:pl-8"
             aria-labelledby="compare-heading"
           >
             <h2 id="compare-heading" className="text-xl font-bold">
@@ -181,15 +189,15 @@ export function SkillForks({ skillId }: Props) {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <h3 className="text-sm text-muted-foreground">Original: {original.title}</h3>
-                <pre className={contentBox}>{original.content}</pre>
+                <div className={contentBox}><PromptText text={original.content} /></div>
               </div>
               <div className="min-w-0 space-y-2">
                 <h3 className="text-sm text-muted-foreground">Fork: {selected.title}</h3>
-                <pre className={contentBox}>{selected.content}</pre>
+                <div className={contentBox}><PromptText text={selected.content} /></div>
               </div>
             </div>
 
-            <p className="text-right text-sm">{stars(selected.average_rating)}</p>
+            <p className="flex justify-end text-sm">{stars(selected.average_rating)}</p>
 
             <div className="flex flex-wrap gap-3">
               <Link

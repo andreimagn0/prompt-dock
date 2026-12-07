@@ -7,6 +7,7 @@ from app.models.rating import Rating
 from app.models.saved_skill import SavedSkill
 from app.models.skill import Skill
 from app.models.skill_version import SkillVersion
+from app.models.tag import Tag
 from app.models.user import User
 
 __all__ = [
@@ -17,5 +18,6 @@ __all__ = [
     "SavedSkill",
     "Skill",
     "SkillVersion",
+    "Tag",
     "User",
 ]

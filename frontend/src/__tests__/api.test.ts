@@ -1,5 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse } from "axios"
 import api, { getErrorMessage, isNotFoundError, setSessionExpiredHandler } from "@/api/api"
+import { getSkills } from "@/api/skills"
+import { getTags } from "@/api/tags"
 
 function responseError(status: number, data: unknown) {
     const config = { headers: new AxiosHeaders() }
@@ -115,5 +117,47 @@ describe("api response interceptor", () => {
             .rejects.toThrow()
 
         expect(handler).not.toHaveBeenCalled()
+    })
+})
+
+describe("skill discovery requests", () => {
+    // Capture the URL each request would go to instead of sending it
+    const urls: string[] = []
+    const capture: AxiosAdapter = async (config) => {
+        urls.push(api.getUri(config))
+        const data = config.url === "/tags" ? [] : { data: [], page: 1, limit: 10, total: 0 }
+        return { data, status: 200, statusText: "OK", headers: {}, config }
+    }
+    const defaults = { adapter: api.defaults.adapter, baseURL: api.defaults.baseURL }
+
+    beforeEach(() => {
+        urls.length = 0
+        api.defaults.adapter = capture
+        api.defaults.baseURL = "http://api.test"
+    })
+
+    afterEach(() => {
+        api.defaults.adapter = defaults.adapter
+        api.defaults.baseURL = defaults.baseURL
+    })
+
+    it("sends each tag as its own tag parameter", async () => {
+        await getSkills({ search: "  email ", category_id: 2, tags: ["ai", "code-review"], sort: "rating", page: 2, limit: 10 })
+
+        expect(urls).toEqual([
+            "http://api.test/skills?search=email&category_id=2&tag=ai&tag=code-review&sort=rating&page=2&limit=10",
+        ])
+    })
+
+    it("leaves out filters that aren't set", async () => {
+        await getSkills({ search: "   ", tags: [] })
+
+        expect(urls).toEqual(["http://api.test/skills"])
+    })
+
+    it("asks for popular tags with a limit", async () => {
+        await getTags({ limit: 12 })
+
+        expect(urls).toEqual(["http://api.test/tags?limit=12"])
     })
 })
