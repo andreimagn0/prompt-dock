@@ -39,6 +39,50 @@ The database starts with sample data. You can log in with any of these accounts:
 
 To stop the app, press Ctrl+C or run `docker compose down`. Your data is kept for next time. To start over with a fresh database, run `docker compose down -v` and then `docker compose up --build` again.
 
+### Upgrading PostgreSQL
+
+The database runs PostgreSQL 19. Earlier versions of this project used PostgreSQL 17 with a volume called `postgres-data`. A newer major version cannot read an older data folder, so the data is moved with a dump and restore. The old volume is never touched, so you can go back to it if anything fails.
+
+If you don't need your existing data, skip this and run `docker compose up --build`. You will get a fresh database with the sample data.
+
+1. Dump the old database. If you have not pulled the update yet and the old stack is running:
+
+   ```bash
+   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' > promptdock-backup.sql
+   ```
+
+   If you already pulled the update, start PostgreSQL 17 on the old volume and dump from it. The volume is named after the project folder, so check the name with `docker volume ls`. Replace `promptdock` with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them.
+
+   ```bash
+   docker compose down
+   docker run -d --name promptdock-old-db -v prompt-dock_postgres-data:/var/lib/postgresql/data postgres:17-alpine
+   docker exec promptdock-old-db pg_dump -U promptdock -d promptdock --clean --if-exists > promptdock-backup.sql
+   docker rm -f promptdock-old-db
+   ```
+
+2. Stop the old stack and start only the new database, so the API does not add sample data before the restore:
+
+   ```bash
+   docker compose down
+   docker compose up -d db
+   ```
+
+3. Restore the dump, then start everything:
+
+   ```bash
+   docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < promptdock-backup.sql
+   docker compose up --build
+   ```
+
+4. Once you have checked your data, remove the old volume and the dump:
+
+   ```bash
+   docker volume rm prompt-dock_postgres-data
+   rm promptdock-backup.sql
+   ```
+
+The new volume is mounted at `/var/lib/postgresql` (not `/var/lib/postgresql/data`), as PostgreSQL 18 and later images expect. Each major version keeps its data in its own folder there.
+
 ## How it fits together
 
 ```text
@@ -51,7 +95,7 @@ Caddy handles HTTPS and is the only service open to your machine, apart from Pos
 
 ## Run without Docker
 
-You need Python 3.12+, `uv`, Node.js, and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
+You need Python 3.14+, `uv`, Node.js 26 (LTS), and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
 
 Backend, from the project folder:
 
