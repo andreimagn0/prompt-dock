@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
+import { loginHref } from "@/lib/loginRedirect"
 import { getErrorMessage } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
 import {
@@ -249,7 +250,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
       <div className="min-w-0 space-y-8">
         {children}
 
-        <section className="space-y-3" aria-labelledby="skill-versions-heading">
+        <section id="skill-versions" className="space-y-3" aria-labelledby="skill-versions-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="skill-versions-heading" className="text-lg font-semibold">
               Saved versions
@@ -371,7 +372,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
       </div>
 
       <aside className="space-y-4 lg:row-span-2" aria-label="Community">
-        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+        <section id="save-skill" className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Save and fork</h2>
           {user ? (
             <div className="flex flex-col gap-2">
@@ -408,7 +409,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Log in to save or fork this skill.
+              <Link href={loginHref(`/skills/${skill.id}`)} className="text-primary underline underline-offset-4">Log in to save or fork this skill.</Link>
             </p>
           )}
           {saveMessage && (
@@ -423,7 +424,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
           )}
         </section>
 
-        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+        <section id="rate-skill" className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Rating</h2>
           <p className="text-sm text-muted-foreground">
             Average rating:{" "}
@@ -474,7 +475,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Log in to rate this skill.
+              <Link href={loginHref(`/skills/${skill.id}`)} className="text-primary underline underline-offset-4">Log in to rate this skill.</Link>
             </p>
           )}
 
@@ -485,7 +486,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
           )}
         </section>
 
-        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+        <section id="fork-skill" className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Forks</h2>
           {forksError ? (
             <p className="text-sm text-destructive" role="alert">

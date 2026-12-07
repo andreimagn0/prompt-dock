@@ -23,6 +23,7 @@ import { ForkedFrom } from "./ForkedFrom"
 import { SkillAuthor } from "./SkillAuthor"
 import { SkillCommunity } from "./SkillCommunity"
 import { PromptText } from "./PromptText"
+import { SkillActionBar } from "./SkillActionBar"
 import { SkillShareCard } from "./SkillShareCard"
 
 type Props = { skillId: number; from?: string | null }
@@ -178,6 +179,7 @@ export function SkillDetail({ skillId, from }: Props) {
               )}
             </header>
 
+            <SkillActionBar skill={skill} isOwner={user?.id === skill.user_id} />
             <SkillShareCard skill={skill} categoryName={categoryName} />
 
             <SkillCommunity

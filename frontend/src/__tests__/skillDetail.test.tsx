@@ -509,7 +509,8 @@ it("offers adding the skill to a collection when logged in", async () => {
 it("does not ask for a rating when logged out", async () => {
   renderDetail()
 
-  await screen.findByText("Log in to rate this skill.")
+  const login = await screen.findByRole("link", { name: "Log in to rate this skill." })
+  expect(login.getAttribute("href")).toBe("/login?next=%2Fskills%2F7")
   expect(getMyRating).not.toHaveBeenCalled()
 })
   it("shows not found for a missing skill", async () => {
