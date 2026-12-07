@@ -33,6 +33,6 @@ describe("SkillActionBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy" }))
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(skill.content)
-    expect(await screen.findByRole("status")).toHaveTextContent("Skill copied.")
+    expect((await screen.findByRole("status")).textContent).toBe("Skill copied.")
   })
 })

@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { CopyIcon, ExternalLinkIcon, GitForkIcon, HeartIcon, Share2Icon, StarIcon } from "lucide-react"
 import type { Skill } from "@/api/skills"
 import { Button } from "@/components/ui/button"
