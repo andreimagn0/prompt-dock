@@ -7,6 +7,8 @@ import { Menu } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { LogoutButton } from "@/components/layout/LogoutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
+import { Logo } from "@/components/layout/Logo"
+import { cn } from "@/lib/utils"
 import {
   Sheet,
   SheetContent,
@@ -26,29 +28,35 @@ function NavLink({ href, ...props }: NavLinkProps) {
   )
 }
 
+// Ghost button that turns tinted when it's the current page.
+const navLinkClass = cn(
+  buttonVariants({ variant: "ghost" }),
+  "aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground"
+)
+
 function NavLinks() {
   const { user } = useAuth()
 
   return (
     <>
-      <NavLink href="/" className={buttonVariants({ variant: "ghost" })}>
+      <NavLink href="/" className={navLinkClass}>
         Home
       </NavLink>
 
       <NavLink
         href="/categories"
-        className={buttonVariants({ variant: "ghost" })}
+        className={navLinkClass}
       >
         Categories
       </NavLink>
 
       {user ? (
           <>
-            <NavLink href="/skills/new" className={buttonVariants({ variant: "ghost" })}>
+            <NavLink href="/skills/new" className={navLinkClass}>
               New skill
             </NavLink>
 
-            <NavLink href="/profile" className={buttonVariants({ variant: "ghost" })}>
+            <NavLink href="/profile" className={navLinkClass}>
               {user.username}
             </NavLink>
 
@@ -61,7 +69,7 @@ function NavLinks() {
               Log in
             </NavLink>
 
-            <NavLink href="/register" className={buttonVariants({ variant: "outline" })}>
+            <NavLink href="/register" className={buttonVariants()}>
               Sign up
             </NavLink>
 
@@ -74,9 +82,10 @@ function NavLinks() {
 
 export function Navbar() {
   return (
-    <header className="border-b">
+    <header className="border-b bg-background">
       <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="font-semibold">
+        <Link href="/" className="flex items-center gap-2 font-heading text-xl font-semibold">
+          <Logo className="size-7" />
           Prompt-Dock
         </Link>
 

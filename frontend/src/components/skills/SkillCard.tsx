@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { StarIcon } from "lucide-react"
 import type { Skill } from "@/api/skills"
-import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
@@ -9,6 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { categoryColor } from "@/lib/categoryColor"
+import { cn } from "@/lib/utils"
 
 type Props = {
   skill: Skill
@@ -19,11 +20,19 @@ type Props = {
 // clickable but keyboard and screen reader users get one short link: the title.
 // Any future buttons on the card need `relative z-10` to sit above it.
 export function SkillCard({ skill, categoryName }: Props) {
+  const color = categoryColor(skill.category_id, categoryName)
+
   return (
-    <Card className="relative h-full transition-colors hover:bg-muted/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50">
+    <Card className={cn("relative h-full pt-0 ring-[1.5px] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgb(34_38_58/0.3)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring", color.ring)}>
+      <div
+        data-slot="category-band"
+        className={cn("px-(--card-spacing) py-2.5 text-xs font-bold", color.bg)}
+      >
+        {categoryName ?? `Category #${skill.category_id}`}
+      </div>
       <CardHeader>
         <CardTitle>
-          <h2>
+          <h2 className="break-words">
             <Link
               href={`/skills/${skill.id}`}
               className="outline-none after:absolute after:inset-0"
@@ -35,16 +44,11 @@ export function SkillCard({ skill, categoryName }: Props) {
         <CardDescription className="line-clamp-3">
           {skill.description}
         </CardDescription>
-        <p className="text-sm text-muted-foreground">
-          by @{skill.author.username}
-        </p>
       </CardHeader>
-      <CardContent className="mt-auto flex-row flex-wrap items-center gap-2">
-        <Badge variant="secondary">
-          {categoryName ?? `Category #${skill.category_id}`}
-        </Badge>
-        <span className="flex items-center gap-1 text-sm text-muted-foreground">
-          <StarIcon className="size-4" aria-hidden="true" />
+      <CardContent className="mt-auto flex-row items-center justify-between gap-2 text-sm text-muted-foreground">
+        <p className="truncate font-semibold text-foreground">by @{skill.author.username}</p>
+        <span className="flex shrink-0 items-center gap-1">
+          <StarIcon className={cn("size-4", skill.average_rating !== null && "fill-[#f5b301] text-[#f5b301]")} aria-hidden="true" />
           {skill.average_rating === null ? (
             "No ratings yet"
           ) : (

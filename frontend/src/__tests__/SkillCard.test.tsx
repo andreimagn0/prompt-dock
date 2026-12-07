@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import type { Skill } from "@/api/skills"
 import { SkillCard } from "@/components/skills/SkillCard"
+import { categoryColor } from "@/lib/categoryColor"
 
 const skill: Skill = {
   id: 7,
@@ -25,6 +26,19 @@ describe("SkillCard", () => {
     expect(screen.getByRole("link", { name: "Budget my month" }).getAttribute("href")).toBe("/skills/7")
     expect(screen.getByText("by @alice")).toBeTruthy()
     expect(screen.getByText("No ratings yet")).toBeTruthy()
+  })
+
+  it("shows the category name in a band with that category's colour", () => {
+    render(<SkillCard skill={skill} categoryName="Finance" />)
+
+    const band = screen.getByText("Finance").closest("[data-slot=category-band]")
+    expect(band?.className).toContain(categoryColor(skill.category_id, "Finance").bg)
+  })
+
+  it("wraps a long title instead of cutting it off", () => {
+    render(<SkillCard skill={skill} />)
+
+    expect(screen.getByRole("heading", { level: 2 }).className).toContain("break-words")
   })
 
   it("shows the average rating when there is one", () => {

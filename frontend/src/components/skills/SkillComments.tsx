@@ -203,7 +203,7 @@ export function SkillComments({ skillId }: Props) {
         const isPending = pendingAction !== null
 
         return (
-          <article key={comment.id} className="space-y-2 rounded-lg border p-4">
+          <article key={comment.id} className="space-y-2 rounded-[20px] border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link
                 href={`/users/${comment.user_id}`}
@@ -226,7 +226,7 @@ export function SkillComments({ skillId }: Props) {
                   maxLength={5000}
                   rows={4}
                   disabled={pendingAction === "edit"}
-                  className="w-full rounded-md border bg-background p-3 text-sm disabled:opacity-60"
+                  className="w-full rounded-lg border-[1.5px] border-input bg-card p-3 text-base disabled:opacity-60"
                 />
 
                 <div className="flex gap-2">
@@ -234,7 +234,7 @@ export function SkillComments({ skillId }: Props) {
                     type="button"
                     onClick={() => handleEdit(comment.id)}
                     disabled={!editContent.trim() || isPending}
-                    className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50"
+                    className="rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50"
                   >
                     {pendingAction === "edit" &&
                     pendingCommentId === comment.id
@@ -249,7 +249,7 @@ export function SkillComments({ skillId }: Props) {
                       setEditContent("")
                     }}
                     disabled={isPending}
-                    className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
+                    className="rounded-lg border-2 border-foreground px-3 py-1.5 text-sm disabled:opacity-50"
                   >
                     Cancel
                   </button>
@@ -299,7 +299,7 @@ export function SkillComments({ skillId }: Props) {
             maxLength={5000}
             rows={3}
             disabled={pendingAction === "post"}
-            className="w-full rounded-md border bg-background p-3 text-sm disabled:opacity-60"
+            className="w-full rounded-lg border-[1.5px] border-input bg-card p-3 text-base disabled:opacity-60"
           />
 
           <div className="flex items-center justify-between">
@@ -310,7 +310,7 @@ export function SkillComments({ skillId }: Props) {
             <button
               type="submit"
               disabled={!content.trim() || pendingAction !== null}
-              className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
+              className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
             >
               {pendingAction === "post" ? "Posting..." : "Post comment"}
             </button>
