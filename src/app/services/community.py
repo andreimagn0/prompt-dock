@@ -1,4 +1,3 @@
-
 """Business logic for community features."""
 
 from fastapi import HTTPException
@@ -10,13 +9,13 @@ from app.models.saved_skill import SavedSkill
 from app.models.skill import Skill
 from app.models.skill_version import SkillVersion
 from app.repository.community import CommunityRepository
-from app.services.notification import NotificationService
 from app.schemas.community import (
     CommentCreate,
     CommentUpdate,
     RatingCreate,
     SkillVersionCreate,
 )
+from app.services.notification import NotificationService
 
 # matches the copy title the frontend used before the server made the copy;
 # 93 + len(" (Fork)") fits the 100-character title column
@@ -81,6 +80,13 @@ class CommunityService:
         """PUT semantics: one rating per user per skill, replaced on repeat."""
 
         skill = self._require_visible_skill(skill_id, user_id)
+
+        if skill.user_id == user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="You can't rate your own skill.",
+            )
+
         rating = self.repo.upsert_rating(skill_id, user_id, data.value)
 
         self.notifications.create_event(
@@ -120,18 +126,20 @@ class CommunityService:
 
     def unsave_skill(self, skill_id: int, user_id: int):
         saved = self.repo.get_saved_skill(skill_id, user_id)
+
         if not saved:
             raise HTTPException(
                 status_code=404,
                 detail="Saved skill not found.",
             )
+
         self.repo.delete(saved)
 
     def list_saved_skills(self, user_id: int):
         return self.repo.list_saved_skills(user_id)
 
-    def list_versions(self, skill_id: int):
-        self._require_skill(skill_id)
+    def list_versions(self, skill_id: int, user_id: int | None = None):
+        self._require_visible_skill(skill_id, user_id)
         return self.repo.list_versions(skill_id)
 
     def create_version(
@@ -189,7 +197,9 @@ class CommunityService:
         if forked_skill_id is None:
             try:
                 fork = self.repo.create_fork_copy(
-                    original, user_id, fork_title(original.title)
+                    original,
+                    user_id,
+                    fork_title(original.title),
                 )
 
                 self.notifications.create_event(
@@ -204,7 +214,8 @@ class CommunityService:
 
             except IntegrityError:
                 raise HTTPException(
-                    status_code=409, detail="Could not create fork."
+                    status_code=409,
+                    detail="Could not create fork.",
                 )
 
         forked = self._require_visible_skill(forked_skill_id, user_id)
@@ -215,7 +226,8 @@ class CommunityService:
             or self.repo.get_fork_by_forked_skill(forked.id) is not None
         ):
             raise HTTPException(
-                status_code=409, detail="This skill is already a fork."
+                status_code=409,
+                detail="This skill is already a fork.",
             )
 
         if self._is_ancestor(forked, original):
@@ -239,7 +251,8 @@ class CommunityService:
 
         except IntegrityError:
             raise HTTPException(
-                status_code=409, detail="Could not create fork."
+                status_code=409,
+                detail="Could not create fork.",
             )
 
     @staticmethod
@@ -248,20 +261,25 @@ class CommunityService:
 
         seen: set[int] = set()
         current: Skill | None = skill
+
         while current is not None and current.id not in seen:
             if current.id == candidate.id:
                 return True
+
             seen.add(current.id)
             current = current.parent_skill
+
         return False
 
     def _require_skill(self, skill_id: int):
         skill = self.repo.get_skill(skill_id)
+
         if not skill:
             raise HTTPException(
                 status_code=404,
                 detail="Skill not found.",
             )
+
         return skill
 
     def _require_visible_skill(
@@ -290,11 +308,13 @@ class CommunityService:
 
     def _require_comment(self, comment_id: int):
         comment = self.repo.get_comment(comment_id)
+
         if not comment:
             raise HTTPException(
                 status_code=404,
                 detail="Comment not found.",
             )
+
         return comment
 
     @staticmethod

@@ -8,8 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { LogoutButton } from "@/components/layout/LogoutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { Logo } from "@/components/layout/Logo"
-import { cn } from "@/lib/utils"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
+import { cn } from "@/lib/utils"
 import {
   Sheet,
   SheetContent,
@@ -48,41 +48,46 @@ function NavLinks() {
         Discover
       </NavLink>
 
-      <NavLink
-        href="/categories"
-        className={navLinkClass}
-      >
+      <NavLink href="/categories" className={navLinkClass}>
         Categories
       </NavLink>
 
       {user ? (
-          <>
-            <NavLink href="/skills/new" className={navLinkClass}>
-              New skill
-            </NavLink>
+        <>
+          <NavLink href="/skills/new" className={navLinkClass}>
+            New skill
+          </NavLink>
 
-            <NotificationBell />
+          <NavLink href="/workspace" className={navLinkClass}>
+            Workspace
+          </NavLink>
 
-            <NavLink href="/profile" className={navLinkClass}>
-              {user.username}
-            </NavLink>
+          <NavLink href="/workflows" className={navLinkClass}>
+            Workflows
+          </NavLink>
 
-            <LogoutButton variant="outline">Logout</LogoutButton>
+          <NotificationBell />
 
-          </>
-        ) : (
-          <>
-            <NavLink href="/login" className={buttonVariants({ variant: "outline" })}>
-              Log in
-            </NavLink>
+          <NavLink href="/profile" className={navLinkClass}>
+            {user.username}
+          </NavLink>
 
-            <NavLink href="/register" className={buttonVariants()}>
-              Sign up
-            </NavLink>
+          <LogoutButton variant="outline">Logout</LogoutButton>
+        </>
+      ) : (
+        <>
+          <NavLink
+            href="/login"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Log in
+          </NavLink>
 
-          </>
-        )
-      }
+          <NavLink href="/register" className={buttonVariants()}>
+            Sign up
+          </NavLink>
+        </>
+      )}
     </>
   )
 }
@@ -91,7 +96,10 @@ export function Navbar() {
   return (
     <header className="border-b bg-background">
       <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2 font-heading text-xl font-semibold">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-heading text-xl font-semibold"
+        >
           <Logo className="size-7" />
           Prompt-Dock
         </Link>
@@ -122,7 +130,6 @@ export function Navbar() {
               <NavLinks />
             </SheetContent>
           </Sheet>
-          
         </div>
       </nav>
     </header>

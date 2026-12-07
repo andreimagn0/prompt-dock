@@ -5,6 +5,7 @@ import { getMe, logout, type User } from "@/api/auth"
 import { updateMe, deleteMe, getUser, getUserSkills } from "@/api/users"
 import { getSavedSkills } from "@/api/community"
 import { getCategories } from "@/api/categories"
+import { getCollections } from "@/api/collections"
 import type { Skill } from "@/api/skills"
 import ProfilePage from "@/app/(main)/(protected)/profile/page"
 import PublicProfilePage from "@/app/(main)/users/[userId]/page"
@@ -34,6 +35,7 @@ jest.mock("@/api/users", () => ({
 
 jest.mock("@/api/community", () => ({ getSavedSkills: jest.fn() }))
 jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
+jest.mock("@/api/collections", () => ({ getCollections: jest.fn() }))
 
 const alice = { id: 1, username: "alice", email: "alice@example.com", created_at: "2026-01-01" }
 
@@ -61,6 +63,7 @@ beforeEach(() => {
     jest.mocked(getUserSkills).mockResolvedValue({ data: [], page: 1, limit: 4, total: 0 })
     jest.mocked(getSavedSkills).mockResolvedValue([])
     jest.mocked(getCategories).mockResolvedValue([])
+    jest.mocked(getCollections).mockResolvedValue([])
 })
 
 describe("ProfilePage settings", () => {
@@ -299,6 +302,24 @@ describe("ProfilePage overview", () => {
 
         const link = await screen.findByRole("link", { name: "see all →" })
         expect(link.getAttribute("href")).toBe("/users/1")
+    })
+
+    it("opens skills with a way back to the profile", async () => {
+        jest.mocked(getUserSkills).mockResolvedValue({ data: [budgetSkill], page: 1, limit: 4, total: 1 })
+
+        await openProfile()
+
+        const link = await screen.findByRole("link", { name: "Budget my month" })
+        expect(link.getAttribute("href")).toBe("/skills/1?from=%2Fprofile")
+    })
+
+    it("shows the user's collections", async () => {
+        jest.mocked(getCollections).mockResolvedValue([{ id: 4, name: "School", created_at: "2026-12-01", skill_ids: [1] }])
+
+        await openProfile()
+
+        expect(await screen.findByRole("heading", { level: 2, name: "Collections" })).toBeTruthy()
+        expect((await screen.findByRole("link", { name: /School/ })).textContent).toContain("1 skill")
     })
 
     it("shows an error when the profile sections fail to load", async () => {

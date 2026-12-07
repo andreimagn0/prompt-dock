@@ -39,6 +39,51 @@ The database starts with sample data. You can log in with any of these accounts:
 
 To stop the app, press Ctrl+C or run `docker compose down`. Your data is kept for next time. To start over with a fresh database, run `docker compose down -v` and then `docker compose up --build` again.
 
+### Upgrading PostgreSQL
+
+The database runs PostgreSQL 19. Earlier versions of this project used PostgreSQL 17 with a volume called `postgres-data`. A newer major version cannot read an older data folder, so the data is moved with a dump and restore. The old volume is never touched, so you can go back to it if anything fails.
+
+If you don't need your existing data, skip this and run `docker compose up --build`. You will get a fresh database with the sample data.
+
+1. Dump the old database. If you have not pulled the update yet and the old stack is running:
+
+   ```bash
+   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' > promptdock-backup.sql
+   ```
+
+   If you already pulled the update, start PostgreSQL 17 on the old volume and dump from it. The volume is named after the project folder, so check the name with `docker volume ls`. Replace `promptdock` with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them.
+
+   ```bash
+   docker compose down
+   docker run -d --name promptdock-old-db -v prompt-dock_postgres-data:/var/lib/postgresql/data postgres:17-alpine
+   until docker exec promptdock-old-db pg_isready -U promptdock; do sleep 1; done
+   docker exec promptdock-old-db pg_dump -U promptdock -d promptdock --clean --if-exists > promptdock-backup.sql
+   docker rm -f promptdock-old-db
+   ```
+
+2. Stop the old stack and start only the new database, so the API does not add sample data before the restore. `--wait` returns once the database is ready:
+
+   ```bash
+   docker compose down
+   docker compose up -d --wait db
+   ```
+
+3. Restore the dump, then start everything:
+
+   ```bash
+   docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < promptdock-backup.sql
+   docker compose up --build
+   ```
+
+4. Once you have checked your data, remove the old volume and the dump:
+
+   ```bash
+   docker volume rm prompt-dock_postgres-data
+   rm promptdock-backup.sql
+   ```
+
+The new volume is mounted at `/var/lib/postgresql` (not `/var/lib/postgresql/data`), as PostgreSQL 18 and later images expect. Each major version keeps its data in its own folder there.
+
 ## How it fits together
 
 ```text
@@ -51,7 +96,7 @@ Caddy handles HTTPS and is the only service open to your machine, apart from Pos
 
 ## Run without Docker
 
-You need Python 3.12+, `uv`, Node.js, and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
+You need Python 3.15+, `uv` 0.13 or newer, Node.js 26 (LTS), and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
 
 Backend, from the project folder:
 
@@ -114,6 +159,32 @@ npm run test:e2e
 - Fork a skill to get your own copy, and save versions of your skills
 - Profile page with your skills, saved skills, and account settings (change username, email, or password, or delete your account)
 - Works on mobile and desktop
+
+### Install a public skill into an AI tool
+
+The installer downloads only public skill records and writes their prompt text as a Markdown file. It supports Claude Code, Cursor, and Codex targets. Review a skill before using it; exported prompts are plain text and do not run code.
+
+```bash
+node scripts/promptdock-skill.mjs install \
+  --api-base https://promptdock.example/api/v1 \
+  --skill-url https://promptdock.example/skills/42 \
+  --provider codex \
+  --dir .
+```
+
+The command creates `.codex/skills/<skill-name>/SKILL.md`. Use `claude` to create `.claude/skills/<skill-name>/SKILL.md`, or `cursor` to create `.cursor/rules/<skill-name>.mdc`. `--dir` defaults to the current directory. For a local server, pass its API base URL (for example `http://localhost:8000/api/v1`). The exported front matter records the source URL and skill version and omits account data.
+
+To download a portable file and print the provider install command instead of writing into a tool directory, use `export` with `--output PATH`:
+
+```bash
+node scripts/promptdock-skill.mjs export \
+  --api-base https://promptdock.example/api/v1 \
+  --skill-url https://promptdock.example/skills/42 \
+  --provider cursor \
+  --output ./downloads/research.mdc
+```
+
+Run the installer tests with `node --test scripts/promptdock-skill.test.mjs`.
 
 ## Security
 

@@ -52,6 +52,9 @@ class User(Base):
     saved_skills = relationship(
         "SavedSkill", back_populates="user", cascade="all, delete-orphan"
     )
+    collections = relationship(
+        "Collection", back_populates="user", cascade="all, delete-orphan"
+    )
     versions = relationship(
         "SkillVersion", back_populates="creator", cascade="all, delete-orphan"
     )

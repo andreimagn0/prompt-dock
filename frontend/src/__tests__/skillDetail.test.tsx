@@ -26,6 +26,10 @@ jest.mock("@/api/skills", () => ({
 jest.mock("@/api/users", () => ({ getUser: jest.fn() }))
 jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
 
+jest.mock("@/api/collections", () => ({
+  getCollections: jest.fn().mockResolvedValue([]),
+}))
+
 jest.mock("@/api/community", () => ({
   getSavedSkills: jest.fn().mockResolvedValue([]),
   saveSkill: jest.fn(),
@@ -66,6 +70,14 @@ const loggedInUser = {
   created_at: "2026-01-01",
 }
 
+// someone who doesn't own the skill, so they can rate it
+const otherUser = {
+  id: 2,
+  username: "bob",
+  email: "bob@example.com",
+  created_at: "2026-01-01",
+}
+
 function httpError(status: number) {
   const config = { headers: new AxiosHeaders() }
   const response = {
@@ -100,6 +112,7 @@ beforeEach(() => {
   jest.mocked(getMe).mockRejectedValue(new Error("Not logged in"))
 
   jest.mocked(getSkill).mockResolvedValue(skill)
+  jest.mocked(getVersions).mockResolvedValue([])
 
   jest.mocked(getUser).mockResolvedValue({
     id: 1,
@@ -124,13 +137,31 @@ describe("SkillDetail", () => {
       })
     ).toBeTruthy()
 
-    expect(screen.getByText("Builds a monthly budget")).toBeTruthy()
+    expect(screen.getAllByText("Builds a monthly budget")).toHaveLength(2)
     expect(screen.getByText("You are a budgeting assistant.")).toBeTruthy()
     expect(screen.getByText("3")).toBeTruthy()
     expect(screen.getByText("Created")).toBeTruthy()
     expect(screen.getByText("Last updated")).toBeTruthy()
     expect(screen.queryByText("Private")).toBeNull()
     expect(getSkill).toHaveBeenCalledWith(7, expect.anything())
+  })
+
+  it("goes back to all skills by default", async () => {
+    renderDetail()
+
+    const back = await screen.findByRole("link", { name: "All skills" })
+    expect(back.getAttribute("href")).toBe("/discover")
+  })
+
+  it("goes back to the page the skill was opened from", async () => {
+    render(
+      <AuthProvider>
+        <SkillDetail skillId={7} from="/profile" />
+      </AuthProvider>
+    )
+
+    const back = await screen.findByRole("link", { name: "Your profile" })
+    expect(back.getAttribute("href")).toBe("/profile")
   })
 
   it("puts the header on a band in the skill's category colour", async () => {
@@ -157,6 +188,23 @@ describe("SkillDetail", () => {
     const headings = within(panel).getAllByRole("heading").map((h) => h.textContent)
 
     expect(headings.indexOf("Save and fork")).toBeLessThan(headings.indexOf("Rating"))
+  })
+
+  it("compares saved versions side by side", async () => {
+    jest.mocked(getVersions).mockResolvedValue([
+      { id: 1, skill_id: 7, version_number: 1, title: "Budget", description: "First", content: "Plan {{amount}}", created_by: 1, created_at: "2026-01-01T00:00:00Z" },
+      { id: 2, skill_id: 7, version_number: 2, title: "Budget better", description: "Second", content: "Plan {{amount}} carefully", created_by: 1, created_at: "2026-02-01T00:00:00Z" },
+    ])
+
+    renderDetail()
+
+    expect(await screen.findByRole("heading", { name: "Compare versions" })).toBeTruthy()
+    expect(screen.getAllByText("Budget better", { exact: false })).toHaveLength(2)
+    expect(screen.getAllByText("Plan {{amount}}", { exact: true })).toHaveLength(3)
+    expect(screen.getAllByText("Plan {{amount}} carefully", { exact: true })).toHaveLength(3)
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "500" } })
+    expect(screen.getByLabelText("Completed version 1").textContent).toContain("Plan 500")
+    expect(screen.getByLabelText("Completed version 2").textContent).toContain("Plan 500 carefully")
   })
 
   it("links to the owner's public profile", async () => {
@@ -254,6 +302,8 @@ describe("SkillDetail", () => {
         title: "Budget my month (Fork)",
         description: "Tweaked",
         content: "x",
+        current_version: 2,
+        is_public: true,
         average_rating: null,
         created_at: "2026-03-01T00:00:00Z",
         author: { id: 2, username: "bob" },
@@ -365,7 +415,7 @@ describe("SkillDetail", () => {
   })
 
 it("allows a logged-in user to submit a rating", async () => {
-  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  jest.mocked(getMe).mockResolvedValue(otherUser)
 
   jest.mocked(getSkill)
     .mockResolvedValueOnce(skill)
@@ -386,12 +436,12 @@ it("allows a logged-in user to submit a rating", async () => {
 })
 
 it("shows the logged-in user's existing rating", async () => {
-  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  jest.mocked(getMe).mockResolvedValue(otherUser)
 
   jest.mocked(getMyRating).mockResolvedValueOnce({
     id: 1,
     skill_id: 7,
-    user_id: 1,
+    user_id: 2,
     value: 4,
     created_at: "2026-03-01T00:00:00Z",
     updated_at: "2026-03-01T00:00:00Z",
@@ -409,6 +459,16 @@ it("shows the logged-in user's existing rating", async () => {
   expect(getMyRating).toHaveBeenCalledWith(7)
   expect(screen.getByText("You rated this 4 out of 5.")).toBeTruthy()
   expect(screen.getByRole("button", { name: "Update rating" })).toBeTruthy()
+})
+
+it("doesn't let the owner rate their own skill", async () => {
+  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  renderDetail()
+
+  const community = await screen.findByRole("complementary", { name: "Community" })
+  expect(await within(community).findByText("You can't rate your own skill.")).toBeTruthy()
+  expect(within(community).queryByRole("button", { name: "4 stars" })).toBeNull()
+  expect(getMyRating).not.toHaveBeenCalled()
 })
 
 it("forks in one request and opens the new copy", async () => {
@@ -443,10 +503,19 @@ it("forks in one request and opens the new copy", async () => {
   expect(mockPush).toHaveBeenCalledWith("/skills/42")
 })
 
+it("offers adding the skill to a collection when logged in", async () => {
+  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  renderDetail()
+
+  const community = await screen.findByRole("complementary", { name: "Community" })
+  expect(await within(community).findByRole("button", { name: "Add to collection" })).toBeTruthy()
+})
+
 it("does not ask for a rating when logged out", async () => {
   renderDetail()
 
-  await screen.findByText("Log in to rate this skill.")
+  const login = await screen.findByRole("link", { name: "Log in to rate this skill." })
+  expect(login.getAttribute("href")).toBe("/login?next=%2Fskills%2F7")
   expect(getMyRating).not.toHaveBeenCalled()
 })
   it("shows not found for a missing skill", async () => {

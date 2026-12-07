@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/context/AuthContext"
+import { loginHref } from "@/lib/loginRedirect"
 import { getErrorMessage } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
 import {
@@ -20,7 +21,9 @@ import {
   type SkillVersion,
 } from "@/api/community"
 import { Button } from "@/components/ui/button"
+import { SkillPromptComparison } from "./SkillPromptComparison"
 import { SkillComments } from "./SkillComments"
+import { AddToCollection } from "@/components/collections/AddToCollection"
 
 type Props = {
   skill: Skill
@@ -50,6 +53,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const [saveMessage, setSaveMessage] = useState("")
 
   const [versions, setVersions] = useState<SkillVersion[]>([])
+  const [compareVersions, setCompareVersions] = useState<[number, number]>([0, 0])
   const [versionsLoading, setVersionsLoading] = useState(true)
   const [versionsError, setVersionsError] = useState("")
   const [versionPending, setVersionPending] = useState(false)
@@ -81,7 +85,13 @@ export function SkillCommunity({ skill, children, details }: Props) {
 
     getVersions(skill.id)
       .then((data) => {
-        if (active) setVersions(data)
+        if (active) {
+          setVersions(data)
+          if (data.length > 1) {
+            const ordered = [...data].sort((a, b) => a.version_number - b.version_number)
+            setCompareVersions([ordered[0].version_number, ordered[ordered.length - 1].version_number])
+          }
+        }
       })
       .catch(() => {
         if (active) setVersionsError("Unable to load version history.")
@@ -114,7 +124,8 @@ export function SkillCommunity({ skill, children, details }: Props) {
   }, [user, skill.id])
 
   useEffect(() => {
-    if (!user) return
+    // owners can't rate their own skill, so there's no rating to load
+    if (!user || user.id === skill.user_id) return
 
     let active = true
 
@@ -132,7 +143,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
     return () => {
       active = false
     }
-  }, [user, skill.id])
+  }, [user, skill.id, skill.user_id])
 
   async function submitRating() {
     if (!user || rating < 1 || rating > 5 || ratingPending) return
@@ -230,14 +241,16 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const currentSnapshotSaved = versions.some(
     (version) => version.version_number === skill.current_version
   )
-
+  const comparedVersions = compareVersions.map((number) =>
+    versions.find((version) => version.version_number === number)
+  )
   // Comments sit below both columns, so on phones the actions come before them
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-8">
         {children}
 
-        <section className="space-y-3" aria-labelledby="skill-versions-heading">
+        <section id="skill-versions" className="space-y-3" aria-labelledby="skill-versions-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="skill-versions-heading" className="text-lg font-semibold">
               Saved versions
@@ -311,6 +324,51 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </ul>
           )}
 
+          {versions.length > 1 && comparedVersions[0] && comparedVersions[1] && (
+            <section className="space-y-3 rounded-lg border p-3" aria-labelledby="version-comparison-heading">
+              <h3 id="version-comparison-heading" className="font-medium">Compare versions</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([0, 1] as const).map((index) => (
+                  <label key={index} className="space-y-1 text-sm">
+                    <span className="text-muted-foreground">{index === 0 ? "First version" : "Second version"}</span>
+                    <select
+                      aria-label={index === 0 ? "First version" : "Second version"}
+                      className="h-9 w-full rounded-md border bg-background px-2"
+                      value={compareVersions[index]}
+                      onChange={(event) => setCompareVersions((previous) => {
+                        const next: [number, number] = [...previous]
+                        next[index] = Number(event.target.value)
+                        return next
+                      })}
+                    >
+                      {[...versions].sort((a, b) => a.version_number - b.version_number).map((version) => (
+                        <option key={version.id} value={version.version_number}>Version {version.version_number}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {comparedVersions.map((version, index) => {
+                  const other = comparedVersions[index === 0 ? 1 : 0]
+                  return (
+                    <article key={version!.id} className="min-w-0 space-y-2 rounded-md bg-muted p-3">
+                      <h4 className="font-medium">Version {version!.version_number}: {version!.title}</h4>
+                      <p className={version!.description !== other!.description ? "rounded bg-amber-100 p-2 text-foreground dark:bg-amber-950" : "p-2"}>{version!.description || "No description"}</p>
+                      <pre className={`whitespace-pre-wrap break-words rounded p-2 text-sm ${version!.content !== other!.content ? "bg-amber-100 text-foreground dark:bg-amber-950" : "bg-background"}`}>{version!.content || "No content"}</pre>
+                    </article>
+                  )
+                })}
+              </div>
+              <SkillPromptComparison
+                leftTitle={`version ${comparedVersions[0].version_number}`}
+                leftContent={comparedVersions[0].content ?? ""}
+                rightTitle={`version ${comparedVersions[1].version_number}`}
+                rightContent={comparedVersions[1].content ?? ""}
+              />
+            </section>
+          )}
+
           {versionMessage && (
             <p className="text-sm" role="status">
               {versionMessage}
@@ -320,7 +378,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
       </div>
 
       <aside className="space-y-4 lg:row-span-2" aria-label="Community">
-        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+        <section id="save-skill" className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Save and fork</h2>
           {user ? (
             <div className="flex flex-col gap-2">
@@ -343,8 +401,9 @@ export function SkillCommunity({ skill, children, details }: Props) {
               >
                 {forkPending ? "Creating fork..." : "Fork this skill"}
               </Button>
+              <AddToCollection skillId={skill.id} />
               <p className="text-sm text-muted-foreground">
-                Saved skills show on your{" "}
+                Saved skills and collections show on your{" "}
                 <Link
                   href="/profile"
                   className="text-primary underline underline-offset-4"
@@ -356,7 +415,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Log in to save or fork this skill.
+              <Link href={loginHref(`/skills/${skill.id}`)} className="text-primary underline underline-offset-4">Log in to save or fork this skill.</Link>
             </p>
           )}
           {saveMessage && (
@@ -371,7 +430,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
           )}
         </section>
 
-        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+        <section id="rate-skill" className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Rating</h2>
           <p className="text-sm text-muted-foreground">
             Average rating:{" "}
@@ -380,7 +439,11 @@ export function SkillCommunity({ skill, children, details }: Props) {
               : `${average.toFixed(1)} out of 5`}
           </p>
 
-          {user ? (
+          {isOwner ? (
+            <p className="text-sm text-muted-foreground">
+              You can&apos;t rate your own skill.
+            </p>
+          ) : user ? (
             <>
               <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
                 {[1, 2, 3, 4, 5].map((value) => (
@@ -418,7 +481,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Log in to rate this skill.
+              <Link href={loginHref(`/skills/${skill.id}`)} className="text-primary underline underline-offset-4">Log in to rate this skill.</Link>
             </p>
           )}
 
@@ -429,7 +492,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
           )}
         </section>
 
-        <section className="space-y-3 rounded-[20px] border bg-card p-5">
+        <section id="fork-skill" className="space-y-3 rounded-[20px] border bg-card p-5">
           <h2 className="font-semibold">Forks</h2>
           {forksError ? (
             <p className="text-sm text-destructive" role="alert">
