@@ -24,6 +24,8 @@ import { addTags } from "@/lib/tags"
 import { getSkillMutationError } from "./skillErrors"
 import { SkillQualityChecklist } from "./SkillQualityChecklist"
 import { TagInput } from "./TagInput"
+import { scanPromptSecurity } from "@/lib/securityScanner"
+import { SkillSecurityWarnings } from "./SkillSecurityWarnings"
 
 type Field = "title" | "description" | "content" | "category" | "tags"
 type FieldErrors = Partial<Record<Field, string>>
@@ -105,8 +107,17 @@ export function SkillForm({
   // Publishing with open recommendations is allowed once the creator says so
   const [acknowledged, setAcknowledged] = useState(false)
   const [acknowledgeError, setAcknowledgeError] = useState(false)
+  const [securityAcknowledged, setSecurityAcknowledged] = useState(false)
+  const [securityError, setSecurityError] = useState(false)
 
   const qualityChecks = useMemo(() => checkSkillQuality(values), [values])
+  const securityWarnings = useMemo(
+  () =>
+    scanPromptSecurity(
+      [values.title, values.description, values.content].join("\n")
+    ),
+  [values.title, values.description, values.content]
+  )
   const openCount = openRecommendations(qualityChecks).length
   const requiredMet = qualityChecks.every(
     (check) => check.level !== "required" || check.passed
@@ -119,6 +130,10 @@ export function SkillForm({
     values.content === initialValues.content &&
     values.categoryId === String(initialValues.category_id) &&
     values.isPublic === initialValues.is_public
+
+  const needsSecurityAcknowledgement =
+    values.isPublic && securityWarnings.length > 0 && !unchanged
+
   // Asked once the form could otherwise be saved. Private skills aren't
   // published, so they never need it.
   const needsAcknowledgement =
@@ -131,8 +146,12 @@ export function SkillForm({
 
   function update<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((prev) => ({ ...prev, [key]: value }))
-    // The acknowledgement is checked again on the next submit
     setAcknowledgeError(false)
+
+    if (key === "title" || key === "description" || key === "content") {
+      setSecurityAcknowledged(false)
+      setSecurityError(false)
+    }
   }
 
   function clearError(field: Field) {
@@ -180,6 +199,12 @@ export function SkillForm({
     if (needsAcknowledgement && !acknowledged) {
       setAcknowledgeError(true)
       document.getElementById(ACKNOWLEDGE_ID)?.focus()
+      return
+    }
+
+    if (needsSecurityAcknowledgement && !securityAcknowledged) {
+      setSecurityError(true)
+      document.getElementById("skill-security-acknowledge")?.focus()
       return
     }
 
@@ -364,6 +389,42 @@ export function SkillForm({
         </fieldset>
 
         <SkillQualityChecklist checks={qualityChecks} />
+
+        <SkillSecurityWarnings warnings={securityWarnings} />
+
+        {needsSecurityAcknowledgement && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                id="skill-security-acknowledge"
+                className="mt-0.5 size-4 accent-primary"
+                checked={securityAcknowledged}
+                onChange={(e) => {
+                  setSecurityAcknowledged(e.target.checked)
+                  setSecurityError(false)
+                }}
+                aria-invalid={securityError || undefined}
+                aria-describedby={
+                  securityError ? "skill-security-acknowledge-error" : undefined
+                }
+              />
+
+              <Label htmlFor="skill-security-acknowledge">
+                I reviewed the security warnings
+              </Label>
+            </div>
+
+            {securityError && (
+              <p
+                id="skill-security-acknowledge-error"
+                className="text-sm text-destructive"
+              >
+                Review the security warnings before publishing this skill.
+              </p>
+            )}
+          </div>
+        )}
 
         {needsAcknowledgement && (
           <div className="flex flex-col gap-2">
