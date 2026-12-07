@@ -60,7 +60,7 @@ export function HubSection({
         )}
       </div>
 
-      <div aria-live="polite" aria-busy={loading}>
+      <div aria-busy={loading}>
         {loading && <LoadingState />}
 
         {!loading && error && (

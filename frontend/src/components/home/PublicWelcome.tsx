@@ -21,7 +21,7 @@ export function PublicWelcome() {
     <div className="flex flex-col gap-10">
       <section
         aria-labelledby="welcome-heading"
-        className="flex flex-col gap-6 rounded-3xl bg-secondary p-6 md:p-12"
+        className="flex flex-col gap-6 rounded-[20px] bg-secondary p-6 md:p-12"
       >
         <div className="max-w-2xl space-y-3">
           <h1 id="welcome-heading" className="text-3xl font-bold md:text-5xl">

@@ -5,7 +5,8 @@ import { forgetSkillViews, getRecentlyViewed } from "@/lib/recentlyViewed"
 // Cards per section: one row of the skill grid on wide screens
 export const SECTION_SIZE = 3
 
-// Load a few more than we show, so a deleted skill doesn't leave a gap
+// Load a few more than we show, so a deleted skill, or one already shown in
+// another section, doesn't leave a gap
 const VIEWED_TO_LOAD = SECTION_SIZE * 2
 
 // Recently viewed skills, most recent first. Skills that are gone or now
@@ -27,7 +28,7 @@ export async function loadRecentlyViewed(userId: number): Promise<Skill[]> {
 
   forgetSkillViews(userId, gone)
   if (skills.length === 0 && failure !== null) throw failure
-  return skills.slice(0, SECTION_SIZE)
+  return skills
 }
 
 // The category that appears most often, with ties going to the one seen first

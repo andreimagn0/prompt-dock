@@ -280,6 +280,35 @@ describe("Home page, logged in", () => {
     expect(getRecentlyViewed(1)).toEqual([8])
   })
 
+  it("doesn't repeat skills already shown in Your recent skills or Saved", async () => {
+    const mine = makeSkill(3, { title: "My skill", user_id: 1, author: { id: 1, username: "alice" } })
+    const kept = makeSkill(4, { title: "Saved one" })
+    const fresh = makeSkill(5, { title: "Just looked" })
+    for (const skill of [mine, kept, fresh]) recordSkillView(1, skill.id)
+    jest.mocked(getSkill).mockImplementation((id: number) =>
+      Promise.resolve([mine, kept, fresh].find((skill) => skill.id === id)!)
+    )
+    jest.mocked(getMySkills).mockResolvedValue(page([mine]))
+    jest.mocked(getSavedSkills).mockResolvedValue([saved(kept)])
+
+    await openHub()
+
+    const viewed = section("Recently viewed")
+    expect(await within(viewed).findByRole("link", { name: "Just looked" })).toBeTruthy()
+    expect(within(viewed).queryByRole("link", { name: "My skill" })).toBeNull()
+    expect(within(viewed).queryByRole("link", { name: "Saved one" })).toBeNull()
+    expect(await screen.findAllByRole("link", { name: "My skill" })).toHaveLength(1)
+    expect(screen.getAllByRole("link", { name: "Saved one" })).toHaveLength(1)
+  })
+
+  it("doesn't read whole sections aloud to screen readers as they load", async () => {
+    await openHub()
+
+    for (const name of ["Recently viewed", "Your recent skills", "Saved skills", "Recommended for you"]) {
+      expect(section(name).querySelector("[aria-live]")).toBeNull()
+    }
+  })
+
   it("keeps other sections working when one fails, and retries it", async () => {
     jest
       .mocked(getSavedSkills)

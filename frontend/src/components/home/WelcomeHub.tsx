@@ -63,6 +63,18 @@ export function WelcomeHub({ user }: { user: User }) {
     enabled: !mine.loading && !saved.loading,
   })
 
+  // Skip recently viewed skills that another section already shows, so the
+  // same card doesn't appear twice; wait for those sections to know which
+  const shownElsewhere = new Set([
+    ...(mine.data?.data ?? []).map((skill) => skill.id),
+    ...savedSkills.slice(0, SECTION_SIZE).map((skill) => skill.id),
+  ])
+  const viewedSkills =
+    viewed.data
+      ?.filter((skill) => !shownElsewhere.has(skill.id))
+      .slice(0, SECTION_SIZE) ?? null
+  const viewedLoading = viewed.loading || mine.loading || saved.loading
+
   const recommendedCategory = categories.find(
     (category) => category.id === recommended.data?.categoryId
   )
@@ -77,7 +89,7 @@ export function WelcomeHub({ user }: { user: User }) {
     <div className="flex flex-col gap-10">
       <section
         aria-labelledby="welcome-heading"
-        className="flex flex-col gap-6 rounded-3xl bg-secondary p-6 md:p-10"
+        className="flex flex-col gap-6 rounded-[20px] bg-secondary p-6 md:p-10"
       >
         <div className="space-y-2">
           <h1
@@ -110,13 +122,17 @@ export function WelcomeHub({ user }: { user: User }) {
       <HubSection
         id="recently-viewed"
         title="Recently viewed"
-        skills={viewed.data}
+        skills={viewedSkills}
         categories={categories}
-        loading={viewed.loading}
+        loading={viewedLoading}
         error={viewed.error}
         errorMessage="Your recently viewed skills couldn't be loaded."
         onRetry={viewed.retry}
-        emptyMessage="Skills you open will show up here."
+        emptyMessage={
+          viewed.data?.length
+            ? "Everything you viewed recently is in the sections below."
+            : "Skills you open will show up here."
+        }
         emptyAction={discoverLink}
       />
 
