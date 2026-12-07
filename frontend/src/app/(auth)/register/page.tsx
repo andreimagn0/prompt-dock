@@ -50,12 +50,12 @@ export default function RegisterPage() {
 
     return (
         <div className="grid flex-1 md:grid-cols-2">
-            <AuthShowcase className="md:order-last" />
+            <AuthShowcase className="order-last" />
 
             <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-md flex-col justify-center gap-4 p-6 md:p-10">
-                <h1 className="text-4xl font-bold"> Join the community</h1>
+                <h1 className="text-4xl font-bold">Join the community</h1>
 
-                    <Label htmlFor="username" className="sr-only">Username</Label>
+                    <Label htmlFor="username" className="-mb-2 text-sm font-semibold">Username</Label>
                     <Input
                         id="username"
                         placeholder="@username"
@@ -67,7 +67,7 @@ export default function RegisterPage() {
                         onChange={(e) => setUsername(e.target.value)}
                     />
 
-                    <Label htmlFor="email" className="sr-only">Email</Label>
+                    <Label htmlFor="email" className="-mb-2 text-sm font-semibold">Email</Label>
                     <Input
                         id="email"
                         type="email"
@@ -76,7 +76,7 @@ export default function RegisterPage() {
                         onChange={(e) => setEmail(e.target.value)}
                     />
 
-                    <Label htmlFor="password" className="sr-only">Password</Label>
+                    <Label htmlFor="password" className="-mb-2 text-sm font-semibold">Password</Label>
                     <Input
                         id="password"
                         type="password"
@@ -88,7 +88,7 @@ export default function RegisterPage() {
                         onChange={(e) => setPassword(e.target.value)}
                     />
 
-                    <Label htmlFor="confirmPassword" className="sr-only">Confirm Password</Label>
+                    <Label htmlFor="confirmPassword" className="-mb-2 text-sm font-semibold">Confirm Password</Label>
                     <Input
                         id="confirmPassword"
                         type="password"

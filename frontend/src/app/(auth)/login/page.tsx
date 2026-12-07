@@ -41,19 +41,19 @@ export default function LoginPage() {
 
     return (
         <div className="grid flex-1 md:grid-cols-2">
-            <AuthShowcase />
+            <AuthShowcase className="order-last md:order-first" />
 
             <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-md flex-col justify-center gap-4 p-6 md:p-10">
-                <h1 className="text-4xl font-bold">Welcome Back</h1>
+                <h1 className="text-4xl font-bold">Welcome back</h1>
 
-                <Label htmlFor="identifier" className="sr-only">Username or email</Label>
+                <Label htmlFor="identifier" className="-mb-2 text-sm font-semibold">Username or email</Label>
                 <Input 
                     id="identifier" 
                     placeholder="username or email" 
                     required value={identifier} 
                     onChange={(e) => setIdentifier(e.target.value)} />
 
-                <Label htmlFor="password" className="sr-only">Password</Label>
+                <Label htmlFor="password" className="-mb-2 text-sm font-semibold">Password</Label>
                 <Input 
                     id="password" 
                     type="password" 
