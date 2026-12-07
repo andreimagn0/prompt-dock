@@ -345,6 +345,7 @@ describe("Create skill page", () => {
       content: "You write emails.",
       category_id: 1,
       is_public: true,
+      tags: [],
     })
   })
 
@@ -497,6 +498,8 @@ describe("Skill tags", () => {
 
     typeTags("email")
     fireEvent.change(tagBox(), { target: { value: "Tone" } })
+    // the short test skill has open recommendations
+    fireEvent.click(screen.getByLabelText(ACKNOWLEDGE_LABEL))
     fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
 
     await waitFor(() => expect(createSkill).toHaveBeenCalled())

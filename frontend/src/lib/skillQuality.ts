@@ -3,6 +3,8 @@
 // Nothing here is stored or sent to the API: the checklist is advice, and only
 // the "required" checks (which mirror the API's own validation) block saving.
 
+import { findVariables } from "./promptVariables"
+
 export const TITLE_MAX_LENGTH = 100
 
 // Shorter than these reads as a placeholder rather than a real title/description
@@ -38,9 +40,6 @@ const OUTPUT_WORDS =
   /\b(?:outputs?|format(?:ted)?|respond|response|reply|returns?|results?|deliverables?)\b/i
 const EXAMPLE_WORDS =
   /\b(?:examples?|for instance|sample (?:inputs?|outputs?))\b|\be\.g\.|^\s*(?:#+\s*)?input\s*:/im
-// {{name}} or {name}; names start with a letter or underscore, so JSON like
-// {"a": 1} and code blocks like { return x } are not variables
-const VARIABLE = /\{\{\s*([A-Za-z_][\w-]*)\s*\}\}|\{\s*([A-Za-z_][\w-]*)\s*\}/g
 
 export type QualityLevel = "required" | "recommended" | "optional"
 
@@ -81,14 +80,8 @@ function isPlaceholderTitle(title: string): boolean {
   return bare === "" || PLACEHOLDER_TITLES.has(bare)
 }
 
-// Distinct variable names in the order they first appear
-export function findVariables(content: string): string[] {
-  const names = new Set<string>()
-  for (const match of content.matchAll(VARIABLE)) {
-    names.add(match[1] ?? match[2])
-  }
-  return [...names]
-}
+// The same rule the skill page uses to highlight variables
+export { findVariables }
 
 export function checkSkillQuality(draft: SkillDraft): QualityCheck[] {
   const title = draft.title.trim()

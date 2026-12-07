@@ -28,7 +28,7 @@ test("tag filters and sort stay in the URL through reload and Back", async ({ pa
     await expect(page.getByLabel("Sort by")).toContainText("Newest")
 
     await page.getByRole("button", { name: "Clear all filters" }).click()
-    await expect(page).toHaveURL("/")
+    await expect(page).toHaveURL("/discover")
 })
 
 test("search matches a category name", async ({ page }) => {
@@ -54,6 +54,8 @@ test("user can tag a skill and find it by its tag", async ({ page }) => {
     await page.getByLabel("Tags (optional)").fill(`${tag}, Email`)
     await page.getByLabel("Tags (optional)").press("Enter")
     await expect(page.getByRole("button", { name: "Remove tag email" })).toBeVisible()
+    // the short test skill doesn't meet the quality recommendations
+    await page.getByLabel("Publish without the open recommendations").check()
     await page.getByRole("button", { name: "Create skill" }).click()
 
     await expect(page.getByRole("heading", { name: title })).toBeVisible()
