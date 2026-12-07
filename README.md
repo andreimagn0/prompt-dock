@@ -56,15 +56,16 @@ If you don't need your existing data, skip this and run `docker compose up --bui
    ```bash
    docker compose down
    docker run -d --name promptdock-old-db -v prompt-dock_postgres-data:/var/lib/postgresql/data postgres:17-alpine
+   until docker exec promptdock-old-db pg_isready -U promptdock; do sleep 1; done
    docker exec promptdock-old-db pg_dump -U promptdock -d promptdock --clean --if-exists > promptdock-backup.sql
    docker rm -f promptdock-old-db
    ```
 
-2. Stop the old stack and start only the new database, so the API does not add sample data before the restore:
+2. Stop the old stack and start only the new database, so the API does not add sample data before the restore. `--wait` returns once the database is ready:
 
    ```bash
    docker compose down
-   docker compose up -d db
+   docker compose up -d --wait db
    ```
 
 3. Restore the dump, then start everything:
@@ -95,7 +96,7 @@ Caddy handles HTTPS and is the only service open to your machine, apart from Pos
 
 ## Run without Docker
 
-You need Python 3.14+, `uv`, Node.js 26 (LTS), and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
+You need Python 3.15+, `uv` 0.13 or newer, Node.js 26 (LTS), and PostgreSQL. The easiest way to get the database is `docker compose up -d db`.
 
 Backend, from the project folder:
 
