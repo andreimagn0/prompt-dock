@@ -67,7 +67,12 @@ class CommunityService:
     ):
         """PUT semantics: one rating per user per skill, replaced on repeat."""
 
-        self._require_visible_skill(skill_id, user_id)
+        skill = self._require_visible_skill(skill_id, user_id)
+        if skill.user_id == user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="You can't rate your own skill.",
+            )
         return self.repo.upsert_rating(skill_id, user_id, data.value)
 
     def get_my_rating(self, skill_id: int, user_id: int):

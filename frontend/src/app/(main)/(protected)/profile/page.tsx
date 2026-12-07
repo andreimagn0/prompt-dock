@@ -20,6 +20,7 @@ import { LogoutButton } from "@/components/layout/LogoutButton"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SkillCard } from "@/components/skills/SkillCard"
+import { CollectionsSection } from "@/components/collections/CollectionsSection"
 import { LoadingState } from "@/components/common/LoadingState"
 import { ErrorState } from "@/components/common/ErrorState"
 import { EmptyState } from "@/components/common/EmptyState"
@@ -88,7 +89,10 @@ export default function ProfilePage() {
                 {/* Content */}
                 <div className="flex-1">
                     {tab === "profile" ? (
-                        <ProfileOverview userId={user.id} />
+                        <div className="flex flex-col gap-10">
+                            <ProfileOverview userId={user.id} />
+                            <CollectionsSection />
+                        </div>
                     ) : (
                         <div className="flex max-w-md flex-col gap-8">
                             <EditProfileForm user={user} />
@@ -132,7 +136,7 @@ function ProfileOverview({ userId }: { userId: number }) {
                 {contributions.data.length === 0 ? (
                     <EmptyState message="You haven't shared any skills yet." />
                 ) : (
-                    contributions.data.map((s) => <SkillCard key={s.id} skill={s} categoryName={categoryName(s.category_id)} />)
+                    contributions.data.map((s) => <SkillCard key={s.id} skill={s} categoryName={categoryName(s.category_id)} from="/profile" />)
                 )}
 
                 {contributions.total > contributions.data.length && (
@@ -146,7 +150,7 @@ function ProfileOverview({ userId }: { userId: number }) {
                 {saved.length === 0 ? (
                     <EmptyState message="No saved skills yet." />
                 ) : (
-                    saved.slice(0, 4).map((s) => <SkillCard key={s.id} skill={s.skill} categoryName={categoryName(s.skill.category_id)} />)
+                    saved.slice(0, 4).map((s) => <SkillCard key={s.id} skill={s.skill} categoryName={categoryName(s.skill.category_id)} from="/profile" />)
                 )}
 
             </section>
