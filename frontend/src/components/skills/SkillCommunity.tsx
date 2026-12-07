@@ -21,6 +21,7 @@ import {
   type SkillVersion,
 } from "@/api/community"
 import { Button } from "@/components/ui/button"
+import { SkillPromptComparison } from "./SkillPromptComparison"
 import { SkillComments } from "./SkillComments"
 import { AddToCollection } from "@/components/collections/AddToCollection"
 
@@ -243,7 +244,6 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const comparedVersions = compareVersions.map((number) =>
     versions.find((version) => version.version_number === number)
   )
-
   // Comments sit below both columns, so on phones the actions come before them
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -360,6 +360,12 @@ export function SkillCommunity({ skill, children, details }: Props) {
                   )
                 })}
               </div>
+              <SkillPromptComparison
+                leftTitle={`version ${comparedVersions[0].version_number}`}
+                leftContent={comparedVersions[0].content ?? ""}
+                rightTitle={`version ${comparedVersions[1].version_number}`}
+                rightContent={comparedVersions[1].content ?? ""}
+              />
             </section>
           )}
 

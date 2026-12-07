@@ -18,3 +18,10 @@ export function findVariables(content: string): string[] {
   }
   return [...names]
 }
+
+export function applyPromptVariables(content: string, values: Record<string, string>): string {
+  return content.replace(new RegExp(VARIABLE_SOURCE, "g"), (token) => {
+    const name = token.replace(/[{}\s]/g, "")
+    return values[name] ?? token
+  })
+}

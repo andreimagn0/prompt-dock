@@ -19,7 +19,7 @@ const original: Skill = {
   id: 7,
   title: "Cold email rewriter",
   description: "Rewrites cold emails",
-  content: "Original prompt",
+  content: "Original prompt for {{topic}}",
   current_version: 1,
   parent_skill_id: null,
   user_id: 1,
@@ -36,6 +36,7 @@ const fork = (id: number, username: string, rating: number | null): ForkedSkill 
   id,
   title: `Fork ${id}`,
   description: `by ${username}`,
+  content: `${username}'s prompt for {{topic}}`,
   content: `${username}'s prompt`,
   current_version: 1,
   is_public: true,
@@ -64,8 +65,8 @@ it("compares the top rated fork with the original", async () => {
 
   expect(await screen.findByRole("heading", { level: 1, name: "2 forks" })).toBeTruthy()
   expect(screen.getByRole("heading", { name: "Original (@jay) vs @sam’s fork" })).toBeTruthy()
-  expect(screen.getByText("Original prompt")).toBeTruthy()
-  expect(screen.getByText("sam's prompt")).toBeTruthy()
+  expect(screen.getByText(/Original prompt/)).toBeTruthy()
+  expect(screen.getByText(/sam's prompt/)).toBeTruthy()
   expect(screen.getByRole("link", { name: "Open fork" }).getAttribute("href")).toBe("/skills/12")
 })
 
@@ -96,7 +97,20 @@ it("switches the comparison when another fork is picked", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /@kai/ }))
 
   expect(screen.getByRole("heading", { name: "Original (@jay) vs @kai’s fork" })).toBeTruthy()
-  expect(screen.getByText("kai's prompt")).toBeTruthy()
+  expect(screen.getByText(/kai's prompt/)).toBeTruthy()
+})
+
+it("applies shared inputs and highlights the completed fork difference", async () => {
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: jest.fn().mockResolvedValue(undefined) } })
+  renderForks()
+  fireEvent.change(await screen.findByLabelText("topic"), { target: { value: "solar power" } })
+  const originalResult = screen.getByRole("region", { name: "Completed original skill: Cold email rewriter" })
+  const forkResult = screen.getByRole("region", { name: "Completed fork: Fork 12" })
+  expect(originalResult.textContent).toContain("Original prompt for solar power")
+  expect(forkResult.textContent).toContain("sam's prompt for solar power")
+  expect(within(originalResult).getByText(/Original prompt/).className).toContain("bg-amber-100")
+  fireEvent.click(within(forkResult).getByRole("button", { name: "Copy result" }))
+  expect(navigator.clipboard.writeText).toHaveBeenCalledWith("sam's prompt for solar power")
 })
 
 it("says when there are no forks", async () => {

@@ -200,8 +200,11 @@ describe("SkillDetail", () => {
 
     expect(await screen.findByRole("heading", { name: "Compare versions" })).toBeTruthy()
     expect(screen.getAllByText("Budget better", { exact: false })).toHaveLength(2)
-    expect(screen.getAllByText("Plan {{amount}}", { exact: true })).toHaveLength(2)
-    expect(screen.getAllByText("Plan {{amount}} carefully", { exact: true })).toHaveLength(2)
+    expect(screen.getAllByText("Plan {{amount}}", { exact: true })).toHaveLength(3)
+    expect(screen.getAllByText("Plan {{amount}} carefully", { exact: true })).toHaveLength(3)
+    fireEvent.change(screen.getByLabelText("amount"), { target: { value: "500" } })
+    expect(screen.getByLabelText("Completed version 1").textContent).toContain("Plan 500")
+    expect(screen.getByLabelText("Completed version 2").textContent).toContain("Plan 500 carefully")
   })
 
   it("links to the owner's public profile", async () => {
