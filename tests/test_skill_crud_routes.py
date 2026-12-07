@@ -127,6 +127,30 @@ def test_create_skill_unknown_category_is_400(
     assert response.status_code == 400
 
 
+def test_quality_recommendations_do_not_block_saving(
+    client: TestClient, session: Session
+) -> None:
+    # The quality checklist is advice shown in the form; the API only enforces
+    # the required fields, so a bare public skill still saves and updates
+    user = make_user(session)
+    category = make_category(session)
+    bare = {"title": "x", "description": "x", "content": "x"}
+
+    created = client.post(
+        "/skills", json=skill_body(category, **bare), headers=auth(user)
+    )
+    assert created.status_code == 201
+    assert created.json()["is_public"] is True
+
+    updated = client.put(
+        f"/skills/{created.json()['id']}",
+        json={"content": "{topic} " * 3},
+        headers=auth(user),
+    )
+    assert updated.status_code == 200
+    assert updated.json()["content"] == "{topic} " * 3
+
+
 def test_create_skill_with_tags(client: TestClient, session: Session) -> None:
     user = make_user(session)
     category = make_category(session)

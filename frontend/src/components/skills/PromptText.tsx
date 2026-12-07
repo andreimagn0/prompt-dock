@@ -1,9 +1,10 @@
 import { cn } from "@/lib/utils"
+import { splitVariables } from "@/lib/promptVariables"
 
 // Shows a prompt in plain reading text, with each {blank} highlighted so
 // people can see what they're meant to fill in.
 export function PromptText({ text, className }: { text: string; className?: string }) {
-  const parts = text.split(/(\{[^{}\n]+\})/)
+  const parts = splitVariables(text)
 
   return (
     <p className={cn("text-base leading-relaxed break-words whitespace-pre-wrap", className)}>

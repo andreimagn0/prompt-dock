@@ -20,4 +20,18 @@ describe("PromptText", () => {
 
     expect(container.querySelector("[data-slot=prompt-variable]")).toBeNull()
   })
+
+  it("marks {{double}} variables as one blank", () => {
+    render(<PromptText text="Write about {{ topic }} today." />)
+
+    expect(screen.getByText("{{ topic }}").getAttribute("data-slot")).toBe("prompt-variable")
+  })
+
+  it("matches the quality checklist: code and JSON braces aren't variables", () => {
+    const { container } = render(
+      <PromptText text={'Return {"score": 1} and run { return x }.'} />
+    )
+
+    expect(container.querySelector("[data-slot=prompt-variable]")).toBeNull()
+  })
 })
