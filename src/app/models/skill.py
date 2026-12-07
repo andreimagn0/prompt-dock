@@ -68,6 +68,9 @@ class Skill(Base):
     saved_by = relationship(
         "SavedSkill", back_populates="skill", cascade="all, delete-orphan"
     )
+    collection_items = relationship(
+        "CollectionItem", back_populates="skill", cascade="all, delete-orphan"
+    )
     forks_of_this = relationship(
         "Fork", 
         foreign_keys="Fork.original_skill_id", 

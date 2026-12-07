@@ -25,6 +25,10 @@ jest.mock("@/api/skills", () => ({
 jest.mock("@/api/users", () => ({ getUser: jest.fn() }))
 jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
 
+jest.mock("@/api/collections", () => ({
+  getCollections: jest.fn().mockResolvedValue([]),
+}))
+
 jest.mock("@/api/community", () => ({
   getSavedSkills: jest.fn().mockResolvedValue([]),
   saveSkill: jest.fn(),
@@ -61,6 +65,14 @@ const loggedInUser = {
   id: 1,
   username: "alice",
   email: "alice@example.com",
+  created_at: "2026-01-01",
+}
+
+// someone who doesn't own the skill, so they can rate it
+const otherUser = {
+  id: 2,
+  username: "bob",
+  email: "bob@example.com",
   created_at: "2026-01-01",
 }
 
@@ -129,6 +141,24 @@ describe("SkillDetail", () => {
     expect(screen.getByText("Last updated")).toBeTruthy()
     expect(screen.queryByText("Private")).toBeNull()
     expect(getSkill).toHaveBeenCalledWith(7, expect.anything())
+  })
+
+  it("goes back to all skills by default", async () => {
+    renderDetail()
+
+    const back = await screen.findByRole("link", { name: "All skills" })
+    expect(back.getAttribute("href")).toBe("/")
+  })
+
+  it("goes back to the page the skill was opened from", async () => {
+    render(
+      <AuthProvider>
+        <SkillDetail skillId={7} from="/profile" />
+      </AuthProvider>
+    )
+
+    const back = await screen.findByRole("link", { name: "Your profile" })
+    expect(back.getAttribute("href")).toBe("/profile")
   })
 
   it("puts the header on a band in the skill's category colour", async () => {
@@ -336,7 +366,7 @@ describe("SkillDetail", () => {
   })
 
 it("allows a logged-in user to submit a rating", async () => {
-  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  jest.mocked(getMe).mockResolvedValue(otherUser)
 
   jest.mocked(getSkill)
     .mockResolvedValueOnce(skill)
@@ -357,12 +387,12 @@ it("allows a logged-in user to submit a rating", async () => {
 })
 
 it("shows the logged-in user's existing rating", async () => {
-  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  jest.mocked(getMe).mockResolvedValue(otherUser)
 
   jest.mocked(getMyRating).mockResolvedValueOnce({
     id: 1,
     skill_id: 7,
-    user_id: 1,
+    user_id: 2,
     value: 4,
     created_at: "2026-03-01T00:00:00Z",
     updated_at: "2026-03-01T00:00:00Z",
@@ -380,6 +410,16 @@ it("shows the logged-in user's existing rating", async () => {
   expect(getMyRating).toHaveBeenCalledWith(7)
   expect(screen.getByText("You rated this 4 out of 5.")).toBeTruthy()
   expect(screen.getByRole("button", { name: "Update rating" })).toBeTruthy()
+})
+
+it("doesn't let the owner rate their own skill", async () => {
+  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  renderDetail()
+
+  const community = await screen.findByRole("complementary", { name: "Community" })
+  expect(await within(community).findByText("You can't rate your own skill.")).toBeTruthy()
+  expect(within(community).queryByRole("button", { name: "4 stars" })).toBeNull()
+  expect(getMyRating).not.toHaveBeenCalled()
 })
 
 it("forks in one request and opens the new copy", async () => {
@@ -412,6 +452,14 @@ it("forks in one request and opens the new copy", async () => {
   })
 
   expect(mockPush).toHaveBeenCalledWith("/skills/42")
+})
+
+it("offers adding the skill to a collection when logged in", async () => {
+  jest.mocked(getMe).mockResolvedValue(loggedInUser)
+  renderDetail()
+
+  const community = await screen.findByRole("complementary", { name: "Community" })
+  expect(await within(community).findByRole("button", { name: "Add to collection" })).toBeTruthy()
 })
 
 it("does not ask for a rating when logged out", async () => {

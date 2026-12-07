@@ -14,12 +14,13 @@ import { cn } from "@/lib/utils"
 type Props = {
   skill: Skill
   categoryName?: string
+  from?: string // the page this card is on, so the skill page can link back
 }
 
 // The title link stretches over the whole card (after:inset-0), so the card is
 // clickable but keyboard and screen reader users get one short link: the title.
 // Any future buttons on the card need `relative z-10` to sit above it.
-export function SkillCard({ skill, categoryName }: Props) {
+export function SkillCard({ skill, categoryName, from }: Props) {
   const color = categoryColor(skill.category_id, categoryName)
 
   return (
@@ -34,7 +35,7 @@ export function SkillCard({ skill, categoryName }: Props) {
         <CardTitle>
           <h2 className="break-words">
             <Link
-              href={`/skills/${skill.id}`}
+              href={from ? `/skills/${skill.id}?from=${encodeURIComponent(from)}` : `/skills/${skill.id}`}
               className="outline-none after:absolute after:inset-0"
             >
               {skill.title}

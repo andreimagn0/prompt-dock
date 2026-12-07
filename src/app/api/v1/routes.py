@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.routes import auth, user, category, skill, community
+from app.routes import auth, user, category, skill, community, collection
 
 api_router = APIRouter()
 
@@ -8,3 +8,4 @@ api_router.include_router(user.router)
 api_router.include_router(category.router)
 api_router.include_router(skill.router)
 api_router.include_router(community.router)
+api_router.include_router(collection.router)

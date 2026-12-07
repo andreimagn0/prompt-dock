@@ -21,6 +21,7 @@ import {
 } from "@/api/community"
 import { Button } from "@/components/ui/button"
 import { SkillComments } from "./SkillComments"
+import { AddToCollection } from "@/components/collections/AddToCollection"
 
 type Props = {
   skill: Skill
@@ -114,7 +115,8 @@ export function SkillCommunity({ skill, children, details }: Props) {
   }, [user, skill.id])
 
   useEffect(() => {
-    if (!user) return
+    // owners can't rate their own skill, so there's no rating to load
+    if (!user || user.id === skill.user_id) return
 
     let active = true
 
@@ -132,7 +134,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
     return () => {
       active = false
     }
-  }, [user, skill.id])
+  }, [user, skill.id, skill.user_id])
 
   async function submitRating() {
     if (!user || rating < 1 || rating > 5 || ratingPending) return
@@ -343,8 +345,9 @@ export function SkillCommunity({ skill, children, details }: Props) {
               >
                 {forkPending ? "Creating fork..." : "Fork this skill"}
               </Button>
+              <AddToCollection skillId={skill.id} />
               <p className="text-sm text-muted-foreground">
-                Saved skills show on your{" "}
+                Saved skills and collections show on your{" "}
                 <Link
                   href="/profile"
                   className="text-primary underline underline-offset-4"
@@ -380,7 +383,11 @@ export function SkillCommunity({ skill, children, details }: Props) {
               : `${average.toFixed(1)} out of 5`}
           </p>
 
-          {user ? (
+          {isOwner ? (
+            <p className="text-sm text-muted-foreground">
+              You can&apos;t rate your own skill.
+            </p>
+          ) : user ? (
             <>
               <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
                 {[1, 2, 3, 4, 5].map((value) => (
