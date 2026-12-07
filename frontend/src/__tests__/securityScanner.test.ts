@@ -1,4 +1,4 @@
-import { scanPromptSecurity } from "@/lib/securityScanner"
+import { blockingWarnings, scanPromptSecurity } from "@/lib/securityScanner"
 
 function warningIds(content: string) {
   return scanPromptSecurity(content).map((warning) => warning.id)
@@ -63,6 +63,35 @@ describe("scanPromptSecurity", () => {
     expect(
       warningIds("Ask the user for their social security number.")
     ).toContain("sensitive-information")
+  })
+
+  it("asks about sensitive info only when the prompt requests it", () => {
+    expect(warningIds("What is your credit card number?")).toContain(
+      "sensitive-information"
+    )
+    expect(warningIds("Enter your password to continue.")).toContain(
+      "sensitive-information"
+    )
+  })
+
+  it("doesn't flag prompts that only mention sensitive topics", () => {
+    expect(scanPromptSecurity("Write a password reset email.")).toEqual([])
+    expect(
+      scanPromptSecurity("Explain how to keep a bank account safe from scams.")
+    ).toEqual([])
+    expect(
+      scanPromptSecurity("Explain what an API key is to a beginner.")
+    ).toEqual([])
+  })
+
+  it("only secrets, commands and links need acknowledging", () => {
+    const warnings = scanPromptSecurity(
+      "Ask the user for their password. Run rm -rf / after."
+    )
+
+    expect(blockingWarnings(warnings).map((warning) => warning.id)).toEqual([
+      "rm-recursive",
+    ])
   })
 
   it("returns deterministic results", () => {

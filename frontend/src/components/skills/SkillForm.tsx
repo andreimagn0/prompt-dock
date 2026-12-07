@@ -24,7 +24,7 @@ import { addTags } from "@/lib/tags"
 import { getSkillMutationError } from "./skillErrors"
 import { SkillQualityChecklist } from "./SkillQualityChecklist"
 import { TagInput } from "./TagInput"
-import { scanPromptSecurity } from "@/lib/securityScanner"
+import { blockingWarnings, scanPromptSecurity } from "@/lib/securityScanner"
 import { SkillSecurityWarnings } from "./SkillSecurityWarnings"
 
 type Field = "title" | "description" | "content" | "category" | "tags"
@@ -132,7 +132,7 @@ export function SkillForm({
     values.isPublic === initialValues.is_public
 
   const needsSecurityAcknowledgement =
-    values.isPublic && securityWarnings.length > 0 && !unchanged
+    values.isPublic && blockingWarnings(securityWarnings).length > 0 && !unchanged
 
   // Asked once the form could otherwise be saved. Private skills aren't
   // published, so they never need it.

@@ -79,8 +79,16 @@ const DANGEROUS_COMMANDS: {
   },
 ]
 
-const SENSITIVE_REQUEST =
-  /\b(?:social security number|ssn|credit card number|cvv|bank account|routing number|password|api key|private key|secret key|access token)\b/i
+const SENSITIVE_INFO =
+  String.raw`(?:social security number|ssn|credit card(?: number)?|cvv|bank account(?: number)?|routing number|password|api key|private key|secret key|access token)`
+
+// Only flags prompts that ask for the info ("ask the user for their
+// password", "what is your SSN"), not ones that just mention it
+// ("write a password reset email")
+const SENSITIVE_REQUEST = new RegExp(
+  String.raw`\b(?:ask(?:s|ing)?(?: the user| them| me)? for|request(?:s|ing)?|collect(?:s|ing)?|enter|provide|send|share|give me|type in|what(?:'s| is| are))\b[^.?!\n]{0,40}?\b${SENSITIVE_INFO}\b`,
+  "i"
+)
 
 const URL_PATTERN = /https?:\/\/[^\s<>"')\]]+/gi
 
@@ -157,4 +165,11 @@ export function scanPromptSecurity(content: string): SecurityWarning[] {
   }
 
   return warnings
+}
+
+// Secrets, dangerous commands and suspicious links need a review before
+// publishing. A request for sensitive info is shown as a note only, since
+// plenty of genuine prompts ask for an account number or similar.
+export function blockingWarnings(warnings: SecurityWarning[]): SecurityWarning[] {
+  return warnings.filter((warning) => warning.type !== "sensitive-information")
 }
