@@ -110,6 +110,8 @@ export type ForkedSkill = {
   title: string
   description: string
   content: string
+  current_version: number
+  is_public: boolean
   average_rating: number | null
   created_at: string
   author: { id: number; username: string }
