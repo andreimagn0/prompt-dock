@@ -115,6 +115,22 @@ npm run test:e2e
 - Profile page with your skills, saved skills, and account settings (change username, email, or password, or delete your account)
 - Works on mobile and desktop
 
+### Install a public skill into an AI tool
+
+The installer downloads only public skill records and writes their prompt text as a Markdown file. It supports Claude Code, Cursor, and Codex targets. Review a skill before using it; exported prompts are plain text and do not run code.
+
+```bash
+node scripts/promptdock-skill.mjs install \
+  --api-base https://promptdock.example/api/v1 \
+  --skill-url https://promptdock.example/skills/42 \
+  --provider codex \
+  --dir .
+```
+
+The command creates `.codex/skills/<skill-name>/SKILL.md`. Use `claude` to create `.claude/skills/<skill-name>/SKILL.md`, or `cursor` to create `.cursor/rules/<skill-name>.mdc`. `--dir` defaults to the current directory. For a local server, pass its API base URL (for example `http://localhost:8000/api/v1`). The exported front matter records the source URL and skill version and omits account data.
+
+Run the installer tests with `node --test scripts/promptdock-skill.test.mjs`.
+
 ## Security
 
 - Passwords are hashed with Argon2 and never returned by the API.
