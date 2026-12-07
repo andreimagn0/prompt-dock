@@ -7,6 +7,8 @@ import { PencilIcon, StarIcon } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { isNotFoundError } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
+import { tagHref } from "@/lib/discoveryQuery"
+import { recordSkillView } from "@/lib/recentlyViewed"
 import { ErrorState } from "@/components/common/ErrorState"
 import { LoadingState } from "@/components/common/LoadingState"
 import { Badge } from "@/components/ui/badge"
@@ -58,6 +60,15 @@ export function SkillDetail({ skillId, from }: Props) {
 
     return () => controller.abort()
   }, [skillId, attempt])
+
+  // Feeds "Recently viewed" on the welcome hub
+  const userId = user?.id
+  const viewedSkillId = skill?.id
+  useEffect(() => {
+    if (userId !== undefined && viewedSkillId !== undefined) {
+      recordSkillView(userId, viewedSkillId)
+    }
+  }, [userId, viewedSkillId])
 
   function retry() {
     setLoading(true)
@@ -116,6 +127,22 @@ export function SkillDetail({ skillId, from }: Props) {
                   {categoryName ?? `Category #${skill.category_id}`}
                 </Badge>
                 {!skill.is_public && <Badge variant="outline" className="bg-card">Private</Badge>}
+                {skill.tags.length > 0 && (
+                  <ul aria-label="Tags" className="flex flex-wrap gap-1">
+                    {skill.tags.map((tag) => (
+                      <li key={tag}>
+                        <Badge
+                          variant="outline"
+                          className="bg-card"
+                          render={<Link href={tagHref(tag)} />}
+                        >
+                          <span className="sr-only">Skills tagged </span>
+                          {tag}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {skill.average_rating !== null && (
                   <span className="flex items-center gap-1 text-muted-foreground">
                     <StarIcon className="size-4 fill-[#f5b301] text-[#f5b301]" aria-hidden="true" />

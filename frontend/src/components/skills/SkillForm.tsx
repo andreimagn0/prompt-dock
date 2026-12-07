@@ -15,22 +15,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  TITLE_MAX_LENGTH,
+  checkSkillQuality,
+  openRecommendations,
+} from "@/lib/skillQuality"
+import { addTags } from "@/lib/tags"
 import { getSkillMutationError } from "./skillErrors"
+import { SkillQualityChecklist } from "./SkillQualityChecklist"
+import { TagInput } from "./TagInput"
 
-const TITLE_MAX_LENGTH = 100
-
-type Field = "title" | "description" | "content" | "category"
+type Field = "title" | "description" | "content" | "category" | "tags"
 type FieldErrors = Partial<Record<Field, string>>
 
 // Checked in this order so focus lands on the first problem in the form
-const FIELD_ORDER: Field[] = ["title", "description", "content", "category"]
+const FIELD_ORDER: Field[] = [
+  "title",
+  "description",
+  "content",
+  "category",
+  "tags",
+]
 
 const FIELD_IDS: Record<Field, string> = {
   title: "skill-title",
   description: "skill-description",
   content: "skill-content",
   category: "skill-category",
+  tags: "skill-tags",
 }
+
+const ACKNOWLEDGE_ID = "skill-acknowledge-recommendations"
 
 type Values = {
   title: string
@@ -38,6 +53,9 @@ type Values = {
   content: string
   categoryId: string
   isPublic: boolean
+  tags: string[]
+  // typed in the tag box but not added yet
+  tagDraft: string
 }
 
 function validate(values: Values): FieldErrors {
@@ -48,6 +66,8 @@ function validate(values: Values): FieldErrors {
   if (!values.description.trim()) errors.description = "Enter a description."
   if (!values.content.trim()) errors.content = "Enter the skill content."
   if (!values.categoryId) errors.category = "Choose a category."
+  const tagError = addTags(values.tags, values.tagDraft).error
+  if (tagError) errors.tags = tagError
   return errors
 }
 
@@ -76,10 +96,33 @@ export function SkillForm({
     content: initialValues?.content ?? "",
     categoryId: initialValues ? String(initialValues.category_id) : "",
     isPublic: initialValues?.is_public ?? true,
+    tags: initialValues?.tags ?? [],
+    tagDraft: "",
   })
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  // Publishing with open recommendations is allowed once the creator says so
+  const [acknowledged, setAcknowledged] = useState(false)
+  const [acknowledgeError, setAcknowledgeError] = useState(false)
+
+  const qualityChecks = useMemo(() => checkSkillQuality(values), [values])
+  const openCount = openRecommendations(qualityChecks).length
+  const requiredMet = qualityChecks.every(
+    (check) => check.level !== "required" || check.passed
+  )
+  // Saving an edit that changes nothing doesn't publish anything new
+  const unchanged =
+    initialValues !== undefined &&
+    values.title.trim() === initialValues.title &&
+    values.description.trim() === initialValues.description &&
+    values.content === initialValues.content &&
+    values.categoryId === String(initialValues.category_id) &&
+    values.isPublic === initialValues.is_public
+  // Asked once the form could otherwise be saved. Private skills aren't
+  // published, so they never need it.
+  const needsAcknowledgement =
+    values.isPublic && requiredMet && openCount > 0 && !unchanged
 
   const categoryItems = useMemo(
     () => categories.map((c) => ({ value: String(c.id), label: c.name })),
@@ -88,6 +131,8 @@ export function SkillForm({
 
   function update<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((prev) => ({ ...prev, [key]: value }))
+    // The acknowledgement is checked again on the next submit
+    setAcknowledgeError(false)
   }
 
   function clearError(field: Field) {
@@ -97,6 +142,25 @@ export function SkillForm({
       delete next[field]
       return next
     })
+  }
+
+  // Add the typed tags, or show why they can't be added
+  function commitTagDraft() {
+    const { tags, error } = addTags(values.tags, values.tagDraft)
+    if (error) {
+      setFieldErrors((prev) => ({ ...prev, tags: error }))
+      return
+    }
+    setValues((prev) => ({ ...prev, tags, tagDraft: "" }))
+    clearError("tags")
+  }
+
+  function removeTag(tag: string) {
+    update(
+      "tags",
+      values.tags.filter((t) => t !== tag)
+    )
+    clearError("tags")
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -113,6 +177,12 @@ export function SkillForm({
       return
     }
 
+    if (needsAcknowledgement && !acknowledged) {
+      setAcknowledgeError(true)
+      document.getElementById(ACKNOWLEDGE_ID)?.focus()
+      return
+    }
+
     setSubmitting(true)
     try {
       await onSubmit({
@@ -121,6 +191,8 @@ export function SkillForm({
         content: values.content,
         category_id: Number(values.categoryId),
         is_public: values.isPublic,
+        // includes anything still in the tag box; validate() checked it
+        tags: addTags(values.tags, values.tagDraft).tags,
       })
     } catch (err) {
       setFormError(getSkillMutationError(err))
@@ -232,6 +304,19 @@ export function SkillForm({
           {fieldError("category")}
         </div>
 
+        <TagInput
+          id={FIELD_IDS.tags}
+          tags={values.tags}
+          draft={values.tagDraft}
+          error={fieldErrors.tags}
+          onDraftChange={(draft) => {
+            update("tagDraft", draft)
+            clearError("tags")
+          }}
+          onCommit={commitTagDraft}
+          onRemove={removeTag}
+        />
+
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-sm font-medium">Visibility</legend>
 
@@ -277,6 +362,50 @@ export function SkillForm({
             </div>
           </div>
         </fieldset>
+
+        <SkillQualityChecklist checks={qualityChecks} />
+
+        {needsAcknowledgement && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                id={ACKNOWLEDGE_ID}
+                className="mt-0.5 size-4 accent-primary"
+                checked={acknowledged}
+                onChange={(e) => {
+                  setAcknowledged(e.target.checked)
+                  setAcknowledgeError(false)
+                }}
+                aria-invalid={acknowledgeError || undefined}
+                aria-describedby={`${ACKNOWLEDGE_ID}-hint${acknowledgeError ? ` ${ACKNOWLEDGE_ID}-error` : ""}`}
+              />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={ACKNOWLEDGE_ID}>
+                  Publish without the open recommendations
+                </Label>
+                <p
+                  id={`${ACKNOWLEDGE_ID}-hint`}
+                  className="text-sm text-muted-foreground"
+                >
+                  {openCount === 1
+                    ? "1 recommendation isn't met yet."
+                    : `${openCount} recommendations aren't met yet.`}{" "}
+                  You can still publish and improve the skill later.
+                </p>
+              </div>
+            </div>
+            {acknowledgeError && (
+              <p
+                id={`${ACKNOWLEDGE_ID}-error`}
+                className="text-sm text-destructive"
+              >
+                Confirm you want to publish without the open recommendations, or
+                address them first.
+              </p>
+            )}
+          </div>
+        )}
       </fieldset>
 
       {formError && (

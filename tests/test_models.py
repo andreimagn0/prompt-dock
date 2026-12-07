@@ -6,7 +6,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import Base
-from app.models import Category, Fork, Rating, Skill, User
+from app.models import Category, Fork, Rating, Skill, Tag, User
+from app.models.tag import skill_tags
 
 
 @pytest.fixture
@@ -209,3 +210,43 @@ def test_deleting_original_removes_fork_record_but_keeps_copy(
 
     assert session.scalars(select(Fork)).all() == []
     assert session.get(Skill, copy.id).parent_skill_id is None
+
+
+def test_tag_names_are_unique(session: Session) -> None:
+    session.add_all([Tag(name="email"), Tag(name="email")])
+
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_deleting_skill_in_sql_removes_its_tag_links_but_keeps_tags(
+    session: Session,
+) -> None:
+    user = make_user(session)
+    category = make_category(session)
+    skill = make_skill(session, user, category)
+    other = make_skill(session, user, category)
+    email = Tag(name="email")
+    skill.tags = [email]
+    other.tags = [email]
+    session.commit()
+
+    session.execute(delete(Skill).where(Skill.id == skill.id))
+    session.commit()
+    session.expire_all()
+
+    links = session.execute(select(skill_tags)).all()
+    assert [(link.skill_id, link.tag_id) for link in links] == [(other.id, email.id)]
+    assert session.get(Tag, email.id) is not None
+
+
+def test_deleting_tag_in_sql_removes_it_from_skills(session: Session) -> None:
+    skill = make_skill(session, make_user(session), make_category(session))
+    skill.tags = [Tag(name="email")]
+    session.commit()
+
+    session.execute(delete(Tag))
+    session.commit()
+    session.expire_all()
+
+    assert session.get(Skill, skill.id).tags == []
