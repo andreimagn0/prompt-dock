@@ -12,6 +12,12 @@ test("user can create and delete a skill", async ({ page }) => {
     await page.getByLabel("Content").fill("Prompt text")
     await page.getByLabel("Category").click()
     await page.getByRole("option", { name: "Writing & Communication" }).click()
+    // The sample content skips the quality recommendations, so publishing
+    // needs the creator's acknowledgement
+    await expect(
+        page.getByRole("region", { name: "Quality checklist" })
+    ).toBeVisible()
+    await page.getByLabel("Publish without the open recommendations").check()
     await page.getByRole("button", { name: "Create skill" }).click()
 
     await expect(page.getByRole("heading", { name: title })).toBeVisible()

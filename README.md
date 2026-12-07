@@ -151,8 +151,9 @@ npm run test:e2e
 ## Features
 
 - Sign up, log in, and log out (with a confirmation)
-- Browse skills, search them, and filter by category
-- Create, edit, and delete your own skills, public or private
+- Browse skills, search them by title, description, category, or tag, and filter by category and tags
+- Sort by newest, recently updated, highest rated, or most popular; the search, filters, sort, and page stay in the URL so results can be shared
+- Create, edit, and delete your own skills, public or private, with up to 10 tags
 - Rate, comment on, and save skills
 - Fork a skill to get your own copy, and save versions of your skills
 - Profile page with your skills, saved skills, and account settings (change username, email, or password, or delete your account)

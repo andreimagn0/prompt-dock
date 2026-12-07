@@ -1,14 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource/kalam/400.css";
-@import "@fontsource/kalam/700.css";
+@import "@fontsource/fredoka/500.css";
+@import "@fontsource/fredoka/600.css";
+@import "@fontsource/fredoka/700.css";
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/500.css";
+@import "@fontsource/nunito/600.css";
+@import "@fontsource/nunito/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Kalam', cursive;
+    --font-heading: 'Fredoka', 'Nunito', sans-serif;
+    --font-sans: 'Nunito', system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -23,6 +28,7 @@
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
     --color-ring: var(--ring);
+    --color-link: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
@@ -50,30 +56,30 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: #fffbfb;
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: #2f6fdb;
+    --background: #fff8f1;
+    --foreground: #22263a;
+    --card: #ffffff;
+    --card-foreground: #22263a;
+    --popover: #ffffff;
+    --popover-foreground: #22263a;
+    --primary: #22263a;
     --primary-foreground: #ffffff;
-    --secondary:  #eef3fd;
-    --secondary-foreground: #000000;
-    --muted: #eef3fd;
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: #eef3fd;
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: #222222;
-    --input: #000000;
+    --secondary: #f8e8d6;
+    --secondary-foreground: #22263a;
+    --muted: #f6efe6;
+    --muted-foreground: #555a6e;
+    --accent: #f6efe6;
+    --accent-foreground: #22263a;
+    --destructive: #b42318;
+    --border: #ebe1d3;
+    --input: #85889a;
     --ring: #2f6fdb;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+    --radius: 0.75rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -85,24 +91,24 @@
 }
 
 .dark {
-    --background: #121417;
-    --foreground: #f2f2f2;
-    --card: #1b1e23;
-    --card-foreground: #f2f2f2;
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: #4a86eb;
-    --primary-foreground: #ffffff;
-    --secondary: #1c2536;
-    --secondary-foreground: #f2f2f2;
-    --muted: #1c2536;
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: #1c2536;
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: #3a3f47;
-    --input: #d9d9d9;
-    --ring: #4a86eb;
+    --background: #17181c;
+    --foreground: #eef0f4;
+    --card: #22252b;
+    --card-foreground: #eef0f4;
+    --popover: #272a31;
+    --popover-foreground: #eef0f4;
+    --primary: #eef0f4;
+    --primary-foreground: #17181c;
+    --secondary: #2c3038;
+    --secondary-foreground: #eef0f4;
+    --muted: #2a2d34;
+    --muted-foreground: #a9adb8;
+    --accent: #2a2d34;
+    --accent-foreground: #eef0f4;
+    --destructive: #ff8a80;
+    --border: #33363e;
+    --input: #7d818e;
+    --ring: #7aa7f5;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -127,6 +133,17 @@
     }
   html {
     @apply font-sans;
+    }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+    }
+  ::selection {
+    background: #ffe48a;
+    color: #22263a;
+    }
+  :root {
+    accent-color: var(--foreground);
     }
 }
 

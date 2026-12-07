@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import { AxiosError, type AxiosResponse } from "axios"
 import { toast } from "sonner"
 import { AuthProvider } from "@/context/AuthContext"
@@ -66,6 +73,7 @@ const aliceSkill: Skill = {
   author: { id: alice.id, username: alice.username },
   category_id: 2,
   is_public: true,
+  tags: [],
   average_rating: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -93,6 +101,34 @@ async function chooseCategory(name: string) {
   fireEvent.click(screen.getByLabelText("Category"))
   fireEvent.click(await screen.findByRole("option", { name }))
 }
+
+const ACKNOWLEDGE_LABEL = "Publish without the open recommendations"
+
+// Public skills with open recommendations need this before they can be saved
+function acknowledgeRecommendations() {
+  fireEvent.click(screen.getByLabelText(ACKNOWLEDGE_LABEL))
+}
+
+// A checklist item's label plus its screen reader status, e.g. "Title (done)"
+function checklistItem(label: string) {
+  const checklist = screen.getByRole("region", { name: "Quality checklist" })
+  return within(checklist).getByText(label, { selector: "p" }).textContent
+}
+
+function checklistLabels(group: "Required" | "Recommended" | "Optional") {
+  return within(screen.getByRole("list", { name: group }))
+    .getAllByRole("listitem")
+    .map((item) => item.querySelector("p")?.firstChild?.textContent)
+}
+
+// Meets every recommendation, so publishing needs no acknowledgement
+const completeContent = [
+  "You write polite follow-up emails about {topic}.",
+  "1. Thank the reader.",
+  "2. Restate the request.",
+  "Output: a short email under 120 words.",
+  "Example: 'Thanks for meeting today...'",
+].join("\n")
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -165,6 +201,7 @@ describe("Create skill page", () => {
       content: "You write emails.",
       category_id: 1,
       is_public: false,
+      tags: [],
     })
     expect(toast.success).toHaveBeenCalledWith("Skill created")
   })
@@ -185,6 +222,7 @@ describe("Create skill page", () => {
       target: { value: "You write emails." },
     })
     await chooseCategory("Writing")
+    acknowledgeRecommendations()
     fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
 
     expect((await screen.findByRole("alert")).textContent).toBe(
@@ -213,6 +251,316 @@ describe("Create skill page", () => {
     expect(
       await screen.findByRole("button", { name: "Create skill" })
     ).toBeTruthy()
+  })
+
+  it("shows a checklist that separates required fields from recommendations", async () => {
+    renderAsAlice(<NewSkillPage />)
+
+    await screen.findByLabelText("Title")
+    expect(checklistLabels("Required")).toEqual([
+      "Title",
+      "Description",
+      "Content",
+      "Category",
+    ])
+    expect(checklistLabels("Recommended")).toEqual([
+      "Specific title",
+      "Clear description",
+      "Instructions",
+      "Expected output",
+      "Examples",
+    ])
+    expect(checklistLabels("Optional")).toEqual(["Variables"])
+    expect(
+      screen.getByText(
+        "4 required fields are missing. 0 of 5 recommendations met."
+      )
+    ).toBeTruthy()
+  })
+
+  it("updates the checklist as the creator types", async () => {
+    renderAsAlice(<NewSkillPage />)
+
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Test" },
+    })
+    expect(checklistItem("Title")).toBe("Title (done)")
+    expect(checklistItem("Specific title")).toBe("Specific title (not yet)")
+    expect(screen.getByText(/Avoid placeholders such as "Test"/)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Follow up after a meeting" },
+    })
+    fireEvent.change(screen.getByLabelText("Content"), {
+      target: { value: completeContent },
+    })
+
+    expect(checklistItem("Specific title")).toBe("Specific title (done)")
+    expect(checklistItem("Instructions")).toBe("Instructions (done)")
+    expect(checklistItem("Expected output")).toBe("Expected output (done)")
+    expect(checklistItem("Examples")).toBe("Examples (done)")
+    expect(checklistItem("Variables")).toBe("Variables (done)")
+    expect(screen.getByText("Variables found: topic.")).toBeTruthy()
+  })
+
+  it("asks for acknowledgement before publishing with open recommendations", async () => {
+    jest.mocked(createSkill).mockResolvedValue({ ...aliceSkill, id: 42 })
+    renderAsAlice(<NewSkillPage />)
+
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Draft an email" },
+    })
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Writes polite emails" },
+    })
+    fireEvent.change(screen.getByLabelText("Content"), {
+      target: { value: "You write emails." },
+    })
+    await chooseCategory("Writing")
+
+    expect(screen.getByText(/4 recommendations aren't met yet/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    expect(
+      await screen.findByText(/Confirm you want to publish without/)
+    ).toBeTruthy()
+    const acknowledge = screen.getByLabelText(ACKNOWLEDGE_LABEL)
+    expect(document.activeElement).toBe(acknowledge)
+    expect(acknowledge.getAttribute("aria-invalid")).toBe("true")
+    expect(createSkill).not.toHaveBeenCalled()
+
+    // Editing the form clears the prompt until the next submit
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Writes short emails" },
+    })
+    expect(screen.queryByText(/Confirm you want to publish without/)).toBeNull()
+
+    fireEvent.click(acknowledge)
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/skills/42"))
+    expect(createSkill).toHaveBeenCalledWith({
+      title: "Draft an email",
+      description: "Writes short emails",
+      content: "You write emails.",
+      category_id: 1,
+      is_public: true,
+      tags: [],
+    })
+  })
+
+  it("publishes a complete skill without asking for acknowledgement", async () => {
+    jest.mocked(createSkill).mockResolvedValue({ ...aliceSkill, id: 43 })
+    renderAsAlice(<NewSkillPage />)
+
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Follow up after a meeting" },
+    })
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Writes a polite follow-up email after a meeting." },
+    })
+    fireEvent.change(screen.getByLabelText("Content"), {
+      target: { value: completeContent },
+    })
+    await chooseCategory("Writing")
+
+    expect(
+      screen.getByText(
+        "All required fields are filled in. 5 of 5 recommendations met."
+      )
+    ).toBeTruthy()
+    expect(screen.queryByLabelText(ACKNOWLEDGE_LABEL)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/skills/43"))
+  })
+
+  it("only asks for acknowledgement once a public skill could be saved", async () => {
+    renderAsAlice(<NewSkillPage />)
+
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Test" },
+    })
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Test" },
+    })
+    fireEvent.change(screen.getByLabelText("Content"), {
+      target: { value: "x" },
+    })
+    expect(screen.queryByLabelText(ACKNOWLEDGE_LABEL)).toBeNull()
+
+    await chooseCategory("Writing")
+    expect(screen.getByLabelText(ACKNOWLEDGE_LABEL)).toBeTruthy()
+
+    // Private skills aren't published, so the checklist stays advisory only
+    fireEvent.click(screen.getByLabelText("Private"))
+    expect(screen.queryByLabelText(ACKNOWLEDGE_LABEL)).toBeNull()
+    expect(
+      screen.getByRole("region", { name: "Quality checklist" })
+    ).toBeTruthy()
+  })
+
+  it("reports required fields before recommendations", async () => {
+    renderAsAlice(<NewSkillPage />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "Create skill" }))
+
+    expect(await screen.findByText("Enter a title.")).toBeTruthy()
+    expect(screen.queryByText(/Confirm you want to publish without/)).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText("Title"))
+  })
+})
+
+describe("Skill tags", () => {
+  async function fillRequiredFields() {
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Draft an email" },
+    })
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Writes polite emails" },
+    })
+    fireEvent.change(screen.getByLabelText("Content"), {
+      target: { value: "You write emails." },
+    })
+    await chooseCategory("Writing")
+  }
+
+  function tagBox() {
+    return screen.getByLabelText("Tags (optional)") as HTMLInputElement
+  }
+
+  function typeTags(value: string, key = "Enter") {
+    fireEvent.change(tagBox(), { target: { value } })
+    fireEvent.keyDown(tagBox(), { key })
+  }
+
+  function addedTags() {
+    const list = screen.queryByRole("list", { name: "Added tags" })
+    if (!list) return []
+    return Array.from(list.querySelectorAll("li")).map((li) =>
+      li.textContent?.trim()
+    )
+  }
+
+  it("adds normalized tags with Enter or a comma and skips repeats", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+
+    typeTags("Code Review")
+    typeTags("AI, email", ",")
+    typeTags("ai")
+
+    expect(addedTags()).toEqual(["code-review", "ai", "email"])
+    expect(tagBox().value).toBe("")
+  })
+
+  it("removes a tag with its button", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+    typeTags("ai, email")
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove tag ai" }))
+
+    expect(addedTags()).toEqual(["email"])
+  })
+
+  it("explains an invalid tag and keeps the typed text", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+
+    typeTags("c++")
+
+    expect(
+      screen.getByText(
+        "“c++”: Tags can only use letters, numbers, and single hyphens between words."
+      )
+    ).toBeTruthy()
+    expect(tagBox().value).toBe("c++")
+    expect(tagBox().getAttribute("aria-invalid")).toBe("true")
+    expect(addedTags()).toEqual([])
+  })
+
+  it("stops at ten tags", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+
+    typeTags(Array.from({ length: 10 }, (_, n) => `tag${n}`).join(","))
+    typeTags("one-more")
+
+    expect(addedTags()).toHaveLength(10)
+    expect(screen.getByText("Add up to 10 tags.")).toBeTruthy()
+  })
+
+  it("sends added tags and any still typed in the box", async () => {
+    jest.mocked(createSkill).mockResolvedValue({ ...aliceSkill, id: 42 })
+    renderAsAlice(<NewSkillPage />)
+    await fillRequiredFields()
+
+    typeTags("email")
+    fireEvent.change(tagBox(), { target: { value: "Tone" } })
+    // the short test skill has open recommendations
+    fireEvent.click(screen.getByLabelText(ACKNOWLEDGE_LABEL))
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    await waitFor(() => expect(createSkill).toHaveBeenCalled())
+    expect(jest.mocked(createSkill).mock.calls[0][0].tags).toEqual([
+      "email",
+      "tone",
+    ])
+  })
+
+  it("blocks submitting with an invalid tag and focuses the tag box", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await fillRequiredFields()
+
+    fireEvent.change(tagBox(), { target: { value: "bad tag!" } })
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    expect(
+      await screen.findByText(/Tags can only use letters, numbers/)
+    ).toBeTruthy()
+    expect(document.activeElement).toBe(tagBox())
+    expect(createSkill).not.toHaveBeenCalled()
+  })
+
+  it("pre-fills tags on edit and sends only changed tags", async () => {
+    jest
+      .mocked(getSkill)
+      .mockResolvedValue({ ...aliceSkill, tags: ["budgeting", "planning"] })
+    jest.mocked(updateSkill).mockResolvedValue(aliceSkill)
+    renderAsAlice(<EditSkill skillId={7} />)
+    await screen.findByLabelText("Title")
+
+    expect(addedTags()).toEqual(["budgeting", "planning"])
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove tag planning" }))
+    typeTags("finance")
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() =>
+      expect(updateSkill).toHaveBeenCalledWith(7, {
+        tags: ["budgeting", "finance"],
+      })
+    )
+  })
+
+  it("doesn't send tags on edit when they didn't change", async () => {
+    jest
+      .mocked(getSkill)
+      .mockResolvedValue({ ...aliceSkill, tags: ["budgeting", "planning"] })
+    renderAsAlice(<EditSkill skillId={7} />)
+    await screen.findByLabelText("Title")
+
+    // removing and re-adding a tag ends with the same set
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove tag budgeting" })
+    )
+    typeTags("budgeting")
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/skills/7"))
+    expect(updateSkill).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith("No changes to save")
   })
 })
 
@@ -252,6 +600,7 @@ describe("Edit skill page", () => {
     )
 
     fireEvent.change(title, { target: { value: "Plan my month" } })
+    acknowledgeRecommendations()
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/skills/7"))
@@ -301,6 +650,7 @@ describe("Edit skill page", () => {
     fireEvent.change(await screen.findByLabelText("Title"), {
       target: { value: "Plan my month" },
     })
+    acknowledgeRecommendations()
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
     expect((await screen.findByRole("alert")).textContent).toBe(
@@ -319,11 +669,56 @@ describe("Edit skill page", () => {
     fireEvent.change(await screen.findByLabelText("Title"), {
       target: { value: "Plan my month" },
     })
+    acknowledgeRecommendations()
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
     expect((await screen.findByRole("alert")).textContent).toBe(
       "This skill no longer exists or isn't available."
     )
+  })
+
+  it("shows the checklist for an existing skill and still saves it", async () => {
+    jest.mocked(getSkill).mockResolvedValue(aliceSkill)
+    jest.mocked(updateSkill).mockResolvedValue(aliceSkill)
+    renderAsAlice(<EditSkill skillId={7} />)
+
+    fireEvent.change(await screen.findByLabelText("Description"), {
+      target: { value: "Builds a monthly budget from income and expenses." },
+    })
+
+    expect(checklistItem("Title")).toBe("Title (done)")
+    expect(checklistItem("Clear description")).toBe("Clear description (done)")
+    expect(checklistItem("Examples")).toBe("Examples (not yet)")
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+    expect(
+      await screen.findByText(/Confirm you want to publish without/)
+    ).toBeTruthy()
+    expect(updateSkill).not.toHaveBeenCalled()
+
+    acknowledgeRecommendations()
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() =>
+      expect(updateSkill).toHaveBeenCalledWith(7, {
+        description: "Builds a monthly budget from income and expenses.",
+      })
+    )
+  })
+
+  it("saves an unchanged skill without asking for acknowledgement", async () => {
+    jest.mocked(getSkill).mockResolvedValue(aliceSkill)
+    renderAsAlice(<EditSkill skillId={7} />)
+
+    await screen.findByLabelText("Title")
+    expect(checklistItem("Examples")).toBe("Examples (not yet)")
+    expect(screen.queryByLabelText(ACKNOWLEDGE_LABEL)).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/skills/7"))
+    expect(updateSkill).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith("No changes to save")
   })
 })
 
