@@ -12,7 +12,7 @@ const mockPush = jest.fn()
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
-  usePathname: () => "/",
+  usePathname: () => "/discover",
   useSearchParams: () => mockSearchParams(),
 }))
 
@@ -76,7 +76,7 @@ function pushedUrl(): string {
 }
 
 async function followPush(rerender: (ui: React.ReactElement) => void) {
-  mockSearch = pushedUrl().replace(/^\//, "")
+  mockSearch = pushedUrl().replace(/^[^?]*/, "")
   await act(async () => rerender(<SkillDiscovery />))
 }
 
@@ -166,7 +166,7 @@ describe("Skill discovery URL state", () => {
     })
     fireEvent.click(screen.getByRole("button", { name: "Search" }))
 
-    expect(pushedUrl()).toBe("/?search=budget&sort=title")
+    expect(pushedUrl()).toBe("/discover?search=budget&sort=title")
     await followPush(rerender)
     expect(lastSkillsQuery()).toMatchObject({
       search: "budget",
@@ -190,11 +190,11 @@ describe("Skill discovery URL state", () => {
     await screen.findByRole("link", { name: "Skill 1" })
 
     fireEvent.click(screen.getByRole("button", { name: /^email/ }))
-    expect(pushedUrl()).toBe("/?category_id=1&tag=email")
+    expect(pushedUrl()).toBe("/discover?category_id=1&tag=email")
     await followPush(rerender)
 
     fireEvent.click(screen.getByRole("button", { name: /^ai/ }))
-    expect(pushedUrl()).toBe("/?category_id=1&tag=email&tag=ai")
+    expect(pushedUrl()).toBe("/discover?category_id=1&tag=email&tag=ai")
     await followPush(rerender)
     expect(lastSkillsQuery()).toMatchObject({
       category_id: 1,
@@ -202,7 +202,7 @@ describe("Skill discovery URL state", () => {
     })
 
     fireEvent.click(screen.getByRole("button", { name: /^email/ }))
-    expect(pushedUrl()).toBe("/?category_id=1&tag=ai")
+    expect(pushedUrl()).toBe("/discover?category_id=1&tag=ai")
   })
 
   it("puts the category and sort in the URL", async () => {
@@ -210,10 +210,10 @@ describe("Skill discovery URL state", () => {
     await screen.findByRole("link", { name: "Skill 1" })
 
     await choose("Category", "Finance")
-    expect(pushedUrl()).toBe("/?category_id=2")
+    expect(pushedUrl()).toBe("/discover?category_id=2")
 
     await choose("Sort by", "Most popular")
-    expect(pushedUrl()).toBe("/?sort=popular")
+    expect(pushedUrl()).toBe("/discover?sort=popular")
   })
 
   it("keeps the filters when changing page", async () => {
@@ -222,7 +222,7 @@ describe("Skill discovery URL state", () => {
 
     await screen.findByText("Page 1 of 3")
     fireEvent.click(screen.getByRole("button", { name: "Next" }))
-    expect(pushedUrl()).toBe("/?tag=ai&sort=updated&page=2")
+    expect(pushedUrl()).toBe("/discover?tag=ai&sort=updated&page=2")
 
     await followPush(rerender)
     expect(await screen.findByText("Page 2 of 3")).toBeTruthy()
@@ -235,7 +235,7 @@ describe("Skill discovery URL state", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Clear all filters" }))
 
-    expect(pushedUrl()).toBe("/?sort=rating")
+    expect(pushedUrl()).toBe("/discover?sort=rating")
   })
 
   it("follows the URL when it changes, e.g. after Back", async () => {

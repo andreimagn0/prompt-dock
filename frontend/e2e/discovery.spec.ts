@@ -2,16 +2,16 @@ import { test, expect } from "@playwright/test"
 import { login } from "./helpers"
 
 test("tag filters and sort stay in the URL through reload and Back", async ({ page }) => {
-    await page.goto("/")
+    await page.goto("/discover")
 
     await page.getByRole("button", { name: /^beginner/ }).click()
-    await expect(page).toHaveURL("/?tag=beginner")
+    await expect(page).toHaveURL("/discover?tag=beginner")
     await page.getByRole("button", { name: /^planning/ }).click()
-    await expect(page).toHaveURL("/?tag=beginner&tag=planning")
+    await expect(page).toHaveURL("/discover?tag=beginner&tag=planning")
 
     await page.getByLabel("Sort by").click()
     await page.getByRole("option", { name: "Highest rated" }).click()
-    await expect(page).toHaveURL("/?tag=beginner&tag=planning&sort=rating")
+    await expect(page).toHaveURL("/discover?tag=beginner&tag=planning&sort=rating")
 
     // only skills with both tags
     await expect(page.getByRole("link", { name: "Budget my month", exact: true })).toBeVisible()
@@ -24,7 +24,7 @@ test("tag filters and sort stay in the URL through reload and Back", async ({ pa
     await expect(page.getByRole("link", { name: "Budget my month", exact: true })).toBeVisible()
 
     await page.goBack()
-    await expect(page).toHaveURL("/?tag=beginner&tag=planning")
+    await expect(page).toHaveURL("/discover?tag=beginner&tag=planning")
     await expect(page.getByLabel("Sort by")).toContainText("Newest")
 
     await page.getByRole("button", { name: "Clear all filters" }).click()
@@ -32,7 +32,7 @@ test("tag filters and sort stay in the URL through reload and Back", async ({ pa
 })
 
 test("search matches a category name", async ({ page }) => {
-    await page.goto("/?search=coding")
+    await page.goto("/discover?search=coding")
 
     await expect(page.getByLabel("Search skills")).toHaveValue("coding")
     await expect(page.getByRole("link", { name: "Explain this error like I'm new" })).toBeVisible()
@@ -59,7 +59,7 @@ test("user can tag a skill and find it by its tag", async ({ page }) => {
     await expect(page.getByRole("heading", { name: title })).toBeVisible()
     await page.getByRole("link", { name: `Skills tagged ${tag}` }).click()
 
-    await expect(page).toHaveURL(`/?tag=${tag}`)
+    await expect(page).toHaveURL(`/discover?tag=${tag}`)
     await expect(page.getByText("1 skill found")).toBeVisible()
     await page.getByRole("link", { name: title }).click()
 

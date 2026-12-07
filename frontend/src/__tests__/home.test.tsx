@@ -8,6 +8,7 @@ import {
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe } from "@/api/auth"
 import { getCategories } from "@/api/categories"
+import { getTags } from "@/api/tags"
 import { getSavedSkills, type SavedSkill } from "@/api/community"
 import { getSkill, getSkills, type Skill } from "@/api/skills"
 import { getMySkills } from "@/api/users"
@@ -19,7 +20,9 @@ import { apiError, deferred } from "./helpers"
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
 }))
+jest.mock("@/api/tags", () => ({ getTags: jest.fn() }))
 
 jest.mock("@/api/auth", () => ({ login: jest.fn(), getMe: jest.fn() }))
 jest.mock("@/api/skills", () => ({ getSkill: jest.fn(), getSkills: jest.fn() }))
@@ -49,6 +52,7 @@ function makeSkill(id: number, overrides: Partial<Skill> = {}): Skill {
     average_rating: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
+    tags: [],
     ...overrides,
   }
 }
@@ -87,6 +91,7 @@ async function openHub() {
 
 beforeEach(() => {
   jest.resetAllMocks()
+  jest.mocked(getTags).mockResolvedValue([])
   jest.mocked(getMe).mockRejectedValue(new Error("Not logged in"))
   jest.mocked(getCategories).mockResolvedValue([
     { id: 1, name: "Writing", description: null },

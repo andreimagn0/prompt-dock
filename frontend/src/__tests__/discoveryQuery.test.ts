@@ -93,7 +93,7 @@ describe("discoveryQueryString", () => {
   })
 
   it("links to one tag", () => {
-    expect(tagHref("code-review")).toBe("/?tag=code-review")
+    expect(tagHref("code-review")).toBe("/discover?tag=code-review")
   })
 })
 

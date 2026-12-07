@@ -1,8 +1,11 @@
 import type { SkillSort } from "@/api/skills"
 import { MAX_TAGS, isValidTag, normalizeTag } from "./tags"
 
+// The discovery page; the home page is the welcome hub
+export const DISCOVER_PATH = "/discover"
+
 // What the discovery page shows, kept in the URL so it survives a reload and
-// can be shared: /?search=email&category_id=2&tag=ai&tag=tone&sort=rating&page=2
+// can be shared: /discover?search=email&category_id=2&tag=ai&tag=tone&sort=rating&page=2
 export type DiscoveryQuery = {
   search: string
   categoryId: number | undefined
@@ -69,7 +72,7 @@ export function discoveryQueryString(query: DiscoveryQuery): string {
 
 // Link to the discovery page filtered by one tag, e.g. from a skill's tags
 export function tagHref(tag: string): string {
-  return `/${discoveryQueryString({
+  return `${DISCOVER_PATH}${discoveryQueryString({
     search: "",
     categoryId: undefined,
     tags: [tag],

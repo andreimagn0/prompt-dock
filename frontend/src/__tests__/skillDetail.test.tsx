@@ -189,12 +189,12 @@ describe("SkillDetail", () => {
       tags
         .getByRole("link", { name: "Skills tagged budgeting" })
         .getAttribute("href")
-    ).toBe("/?tag=budgeting")
+    ).toBe("/discover?tag=budgeting")
     expect(
       tags
         .getByRole("link", { name: "Skills tagged code-review" })
         .getAttribute("href")
-    ).toBe("/?tag=code-review")
+    ).toBe("/discover?tag=code-review")
   })
 
   it("shows no tag list for an untagged skill", async () => {
