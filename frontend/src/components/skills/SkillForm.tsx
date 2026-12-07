@@ -15,9 +15,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  TITLE_MAX_LENGTH,
+  checkSkillQuality,
+  openRecommendations,
+} from "@/lib/skillQuality"
 import { getSkillMutationError } from "./skillErrors"
-
-const TITLE_MAX_LENGTH = 100
+import { SkillQualityChecklist } from "./SkillQualityChecklist"
 
 type Field = "title" | "description" | "content" | "category"
 type FieldErrors = Partial<Record<Field, string>>
@@ -31,6 +35,8 @@ const FIELD_IDS: Record<Field, string> = {
   content: "skill-content",
   category: "skill-category",
 }
+
+const ACKNOWLEDGE_ID = "skill-acknowledge-recommendations"
 
 type Values = {
   title: string
@@ -80,6 +86,27 @@ export function SkillForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  // Publishing with open recommendations is allowed once the creator says so
+  const [acknowledged, setAcknowledged] = useState(false)
+  const [acknowledgeError, setAcknowledgeError] = useState(false)
+
+  const qualityChecks = useMemo(() => checkSkillQuality(values), [values])
+  const openCount = openRecommendations(qualityChecks).length
+  const requiredMet = qualityChecks.every(
+    (check) => check.level !== "required" || check.passed
+  )
+  // Saving an edit that changes nothing doesn't publish anything new
+  const unchanged =
+    initialValues !== undefined &&
+    values.title.trim() === initialValues.title &&
+    values.description.trim() === initialValues.description &&
+    values.content === initialValues.content &&
+    values.categoryId === String(initialValues.category_id) &&
+    values.isPublic === initialValues.is_public
+  // Asked once the form could otherwise be saved. Private skills aren't
+  // published, so they never need it.
+  const needsAcknowledgement =
+    values.isPublic && requiredMet && openCount > 0 && !unchanged
 
   const categoryItems = useMemo(
     () => categories.map((c) => ({ value: String(c.id), label: c.name })),
@@ -88,6 +115,8 @@ export function SkillForm({
 
   function update<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((prev) => ({ ...prev, [key]: value }))
+    // The acknowledgement is checked again on the next submit
+    setAcknowledgeError(false)
   }
 
   function clearError(field: Field) {
@@ -110,6 +139,12 @@ export function SkillForm({
     const firstInvalid = FIELD_ORDER.find((field) => errors[field])
     if (firstInvalid) {
       document.getElementById(FIELD_IDS[firstInvalid])?.focus()
+      return
+    }
+
+    if (needsAcknowledgement && !acknowledged) {
+      setAcknowledgeError(true)
+      document.getElementById(ACKNOWLEDGE_ID)?.focus()
       return
     }
 
@@ -277,6 +312,50 @@ export function SkillForm({
             </div>
           </div>
         </fieldset>
+
+        <SkillQualityChecklist checks={qualityChecks} />
+
+        {needsAcknowledgement && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                id={ACKNOWLEDGE_ID}
+                className="mt-0.5 size-4 accent-primary"
+                checked={acknowledged}
+                onChange={(e) => {
+                  setAcknowledged(e.target.checked)
+                  setAcknowledgeError(false)
+                }}
+                aria-invalid={acknowledgeError || undefined}
+                aria-describedby={`${ACKNOWLEDGE_ID}-hint${acknowledgeError ? ` ${ACKNOWLEDGE_ID}-error` : ""}`}
+              />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={ACKNOWLEDGE_ID}>
+                  Publish without the open recommendations
+                </Label>
+                <p
+                  id={`${ACKNOWLEDGE_ID}-hint`}
+                  className="text-sm text-muted-foreground"
+                >
+                  {openCount === 1
+                    ? "1 recommendation isn't met yet."
+                    : `${openCount} recommendations aren't met yet.`}{" "}
+                  You can still publish and improve the skill later.
+                </p>
+              </div>
+            </div>
+            {acknowledgeError && (
+              <p
+                id={`${ACKNOWLEDGE_ID}-error`}
+                className="text-sm text-destructive"
+              >
+                Confirm you want to publish without the open recommendations, or
+                address them first.
+              </p>
+            )}
+          </div>
+        )}
       </fieldset>
 
       {formError && (
