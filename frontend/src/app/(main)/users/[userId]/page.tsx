@@ -56,7 +56,7 @@ export default function PublicProfilePage() {
                     <EmptyState message="No public skills yet." />
                 ) : (
                     <div className="grid gap-4 md:grid-cols-2">
-                        {skills.data.map((s) => <SkillCard key={s.id} skill={s} categoryName={categoryName(s.category_id)}/>)}
+                        {skills.data.map((s) => <SkillCard key={s.id} skill={s} categoryName={categoryName(s.category_id)} from={`/users/${userId}`} />)}
                     </div>
                 )}
             </section>

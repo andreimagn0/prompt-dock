@@ -24,8 +24,9 @@ import { SkillAuthor } from "./SkillAuthor"
 import { SkillCommunity } from "./SkillCommunity"
 import { PromptText } from "./PromptText"
 import { SkillActionBar } from "./SkillActionBar"
+import { SkillShareCard } from "./SkillShareCard"
 
-type Props = { skillId: number }
+type Props = { skillId: number; from?: string | null }
 
 type LoadError = "not-found" | "failed" | null
 
@@ -37,7 +38,7 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
 }
 
-export function SkillDetail({ skillId }: Props) {
+export function SkillDetail({ skillId, from }: Props) {
   const { user } = useAuth()
   const [skill, setSkill] = useState<Skill | null>(null)
   const [loading, setLoading] = useState(true)
@@ -85,7 +86,7 @@ export function SkillDetail({ skillId }: Props) {
 
   return (
     <article className="space-y-6" aria-labelledby="skill-heading">
-      <BackToSkills />
+      <BackToSkills from={from} />
 
       <div aria-live="polite" aria-busy={loading} className="space-y-6">
         {loading && <LoadingState />}
@@ -179,6 +180,7 @@ export function SkillDetail({ skillId }: Props) {
             </header>
 
             <SkillActionBar skill={skill} isOwner={user?.id === skill.user_id} />
+            <SkillShareCard skill={skill} categoryName={categoryName} />
 
             <SkillCommunity
               skill={skill}
