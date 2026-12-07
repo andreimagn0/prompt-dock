@@ -66,6 +66,7 @@ const aliceSkill: Skill = {
   author: { id: alice.id, username: alice.username },
   category_id: 2,
   is_public: true,
+  tags: [],
   average_rating: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -165,6 +166,7 @@ describe("Create skill page", () => {
       content: "You write emails.",
       category_id: 1,
       is_public: false,
+      tags: [],
     })
     expect(toast.success).toHaveBeenCalledWith("Skill created")
   })
@@ -213,6 +215,157 @@ describe("Create skill page", () => {
     expect(
       await screen.findByRole("button", { name: "Create skill" })
     ).toBeTruthy()
+  })
+})
+
+describe("Skill tags", () => {
+  async function fillRequiredFields() {
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Draft an email" },
+    })
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Writes polite emails" },
+    })
+    fireEvent.change(screen.getByLabelText("Content"), {
+      target: { value: "You write emails." },
+    })
+    await chooseCategory("Writing")
+  }
+
+  function tagBox() {
+    return screen.getByLabelText("Tags (optional)") as HTMLInputElement
+  }
+
+  function typeTags(value: string, key = "Enter") {
+    fireEvent.change(tagBox(), { target: { value } })
+    fireEvent.keyDown(tagBox(), { key })
+  }
+
+  function addedTags() {
+    const list = screen.queryByRole("list", { name: "Added tags" })
+    if (!list) return []
+    return Array.from(list.querySelectorAll("li")).map((li) =>
+      li.textContent?.trim()
+    )
+  }
+
+  it("adds normalized tags with Enter or a comma and skips repeats", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+
+    typeTags("Code Review")
+    typeTags("AI, email", ",")
+    typeTags("ai")
+
+    expect(addedTags()).toEqual(["code-review", "ai", "email"])
+    expect(tagBox().value).toBe("")
+  })
+
+  it("removes a tag with its button", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+    typeTags("ai, email")
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove tag ai" }))
+
+    expect(addedTags()).toEqual(["email"])
+  })
+
+  it("explains an invalid tag and keeps the typed text", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+
+    typeTags("c++")
+
+    expect(
+      screen.getByText(
+        "“c++”: Tags can only use letters, numbers, and single hyphens between words."
+      )
+    ).toBeTruthy()
+    expect(tagBox().value).toBe("c++")
+    expect(tagBox().getAttribute("aria-invalid")).toBe("true")
+    expect(addedTags()).toEqual([])
+  })
+
+  it("stops at ten tags", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await screen.findByLabelText("Title")
+
+    typeTags(Array.from({ length: 10 }, (_, n) => `tag${n}`).join(","))
+    typeTags("one-more")
+
+    expect(addedTags()).toHaveLength(10)
+    expect(screen.getByText("Add up to 10 tags.")).toBeTruthy()
+  })
+
+  it("sends added tags and any still typed in the box", async () => {
+    jest.mocked(createSkill).mockResolvedValue({ ...aliceSkill, id: 42 })
+    renderAsAlice(<NewSkillPage />)
+    await fillRequiredFields()
+
+    typeTags("email")
+    fireEvent.change(tagBox(), { target: { value: "Tone" } })
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    await waitFor(() => expect(createSkill).toHaveBeenCalled())
+    expect(jest.mocked(createSkill).mock.calls[0][0].tags).toEqual([
+      "email",
+      "tone",
+    ])
+  })
+
+  it("blocks submitting with an invalid tag and focuses the tag box", async () => {
+    renderAsAlice(<NewSkillPage />)
+    await fillRequiredFields()
+
+    fireEvent.change(tagBox(), { target: { value: "bad tag!" } })
+    fireEvent.click(screen.getByRole("button", { name: "Create skill" }))
+
+    expect(
+      await screen.findByText(/Tags can only use letters, numbers/)
+    ).toBeTruthy()
+    expect(document.activeElement).toBe(tagBox())
+    expect(createSkill).not.toHaveBeenCalled()
+  })
+
+  it("pre-fills tags on edit and sends only changed tags", async () => {
+    jest
+      .mocked(getSkill)
+      .mockResolvedValue({ ...aliceSkill, tags: ["budgeting", "planning"] })
+    jest.mocked(updateSkill).mockResolvedValue(aliceSkill)
+    renderAsAlice(<EditSkill skillId={7} />)
+    await screen.findByLabelText("Title")
+
+    expect(addedTags()).toEqual(["budgeting", "planning"])
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove tag planning" }))
+    typeTags("finance")
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() =>
+      expect(updateSkill).toHaveBeenCalledWith(7, {
+        tags: ["budgeting", "finance"],
+      })
+    )
+  })
+
+  it("doesn't send tags on edit when they didn't change", async () => {
+    jest
+      .mocked(getSkill)
+      .mockResolvedValue({ ...aliceSkill, tags: ["budgeting", "planning"] })
+    renderAsAlice(<EditSkill skillId={7} />)
+    await screen.findByLabelText("Title")
+
+    // removing and re-adding a tag ends with the same set
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove tag budgeting" })
+    )
+    typeTags("budgeting")
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/skills/7"))
+    expect(updateSkill).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith("No changes to save")
   })
 })
 

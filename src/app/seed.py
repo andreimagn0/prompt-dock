@@ -5,9 +5,9 @@ Run from the repo root:
 
 Docker Compose runs it automatically before the API starts.
 
-Creates three demo users, categories, public and private skills, version
-history, forks, ratings, saved skills, and comments, so every feature can be
-shown straight after startup.
+Creates three demo users, categories, public and private skills with tags,
+version history, forks, ratings, saved skills, and comments, so every
+feature can be shown straight after startup.
 
 Safe to run more than once. Each record is looked up first and only created
 if it is missing. Existing rows, including anything users changed or added,
@@ -33,6 +33,7 @@ from app.models import (
     SavedSkill,
     Skill,
     SkillVersion,
+    Tag,
     User,
 )
 from app.services.community import fork_title
@@ -72,6 +73,7 @@ class SkillSeed(NamedTuple):
     content: str
     days_ago: int
     is_public: bool = True
+    tags: tuple[str, ...] = ()
 
 
 class VersionSeed(NamedTuple):
@@ -159,30 +161,35 @@ SKILLS = [
         "Here is what is in my fridge: {ingredients}. Plan 5 simple dinners "
         "using mostly these items.",
         24,
+        tags=("meal-planning", "recipes", "beginner"),
     ),
     SkillSeed(
         "Explain this error like I'm new", "bob", "Coding & Technology",
         "Plain-language explanations of error messages.",
         "Explain this error message as if I just started programming: {error}",
         21,
+        tags=("debugging", "beginner", "explainer"),
     ),
     SkillSeed(
         "Code review checklist", "bob", "Coding & Technology",
         CODE_REVIEW_VERSIONS[-1].description,
         CODE_REVIEW_VERSIONS[-1].content,
         20,
+        tags=("code-review", "debugging", "checklist"),
     ),
     SkillSeed(
         "Tone control for emails", "bob", "Writing & Communication",
         "Rewrites an email in a chosen tone.",
         "Rewrite this email to sound {tone}: {email}",
         18,
+        tags=("email", "rewriting", "tone"),
     ),
     SkillSeed(
         "Meeting notes to action items", "carol", "Work & Productivity",
         MEETING_NOTES_VERSIONS[-1].description,
         MEETING_NOTES_VERSIONS[-1].content,
         15,
+        tags=("meetings", "summaries", "checklist"),
     ),
     SkillSeed(
         "Weekly reflection prompts", "carol", "Personal Development",
@@ -192,6 +199,7 @@ SKILLS = [
         "thing to change next week. Wait for my answer before asking the next "
         "question.",
         10,
+        tags=("reflection", "habits"),
     ),
     SkillSeed(
         "Summarize a research paper", "bob", "Research & Analysis",
@@ -200,6 +208,7 @@ SKILLS = [
         "headings: Question, Method, Main findings, Limitations, Why it "
         "matters. Keep it under 300 words.\n\n{paper_text}",
         8,
+        tags=("summaries", "research", "explainer"),
     ),
     SkillSeed(
         "Story starter generator", "carol", "Creative & Design",
@@ -208,6 +217,7 @@ SKILLS = [
         "{setting}. Each should introduce a character and a problem in under "
         "100 words.",
         7,
+        tags=("brainstorming", "fiction"),
     ),
     SkillSeed(
         "Board game night picker", "bob", "Entertainment & Hobbies",
@@ -216,6 +226,7 @@ SKILLS = [
         "{games}. Suggest a lineup for the night, starting with something "
         "quick, and explain each pick in one sentence.",
         6,
+        tags=("games", "planning"),
     ),
     SkillSeed(
         "Interview prep coach", "alice", "Personal Development",
@@ -225,6 +236,7 @@ SKILLS = [
         "feedback on structure and specifics before the next question.",
         4,
         is_public=False,
+        tags=("interviews", "career"),
     ),
     SkillSeed(
         "Budget my month", "alice", "Business & Finance",
@@ -232,12 +244,14 @@ SKILLS = [
         "My monthly income is {income}. My fixed costs are {costs}. Suggest a "
         "simple budget.",
         3,
+        tags=("budgeting", "planning", "beginner"),
     ),
     SkillSeed(
         "Study plan generator", "alice", "Studying & Education",
         "Creates a study schedule before an exam.",
         "I have an exam on {topic} in {days} days. Make a daily study plan.",
         2,
+        tags=("exam-prep", "planning", "beginner"),
     ),
 ]
 
@@ -393,7 +407,8 @@ def seed(db: Session, now: datetime | None = None) -> Counter:
     for s in SKILLS:
         versions = VERSIONS.get((s.title, s.owner), [])
         updated_at = ago(versions[-1].days_ago) if versions else ago(s.days_ago)
-        skills[(s.title, s.owner)] = get_or_create(
+        skills_before = created[Skill.__tablename__]
+        skill = get_or_create(
             db, Skill, {"title": s.title, "user_id": users[s.owner].id}, created,
             description=s.description,
             content=s.content,
@@ -403,6 +418,13 @@ def seed(db: Session, now: datetime | None = None) -> Counter:
             created_at=ago(s.days_ago),
             updated_at=updated_at,
         )
+        # Tag only a skill created just now; an existing skill keeps whatever
+        # tags its owner gave it, even none.
+        if created[Skill.__tablename__] > skills_before:
+            skill.tags = [
+                get_or_create(db, Tag, {"name": name}, created) for name in s.tags
+            ]
+        skills[(s.title, s.owner)] = skill
 
     for (title, owner), versions in VERSIONS.items():
         skill = skills[(title, owner)]
@@ -421,6 +443,7 @@ def seed(db: Session, now: datetime | None = None) -> Counter:
         original = skills[f.original]
         owner = users[f.owner]
         title = f.title or fork_title(original.title)
+        skills_before = created[Skill.__tablename__]
         forked = get_or_create(
             db, Skill, {"title": title, "user_id": owner.id}, created,
             description=f.description or original.description,
@@ -431,6 +454,9 @@ def seed(db: Session, now: datetime | None = None) -> Counter:
             created_at=ago(f.days_ago),
             updated_at=ago(f.days_ago),
         )
+        # a new fork copies its original's tags, like POST /community/forks
+        if created[Skill.__tablename__] > skills_before:
+            forked.tags = list(original.tags)
         skills[(title, f.owner)] = forked
         # Only record the fork for a skill that points at this original, so
         # a user's own skill with the same title is never turned into a fork.

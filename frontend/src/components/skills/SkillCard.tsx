@@ -18,6 +18,10 @@ type Props = {
   headingLevel?: "h2" | "h3"
 }
 
+// More than this and the card footer wraps onto too many lines
+const CARD_TAG_LIMIT = 3
+const TAG_PILL = "rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+
 // The title link stretches over the whole card (after:inset-0), so the card is
 // clickable but keyboard and screen reader users get one short link: the title.
 // Any future buttons on the card need `relative z-10` to sit above it.
@@ -53,6 +57,19 @@ export function SkillCard({
         <CardDescription className="line-clamp-3">
           {skill.description}
         </CardDescription>
+        {skill.tags.length > 0 && (
+          <ul aria-label="Tags" className="flex flex-wrap gap-1 pt-1">
+            {skill.tags.slice(0, CARD_TAG_LIMIT).map((tag) => (
+              <li key={tag} className={TAG_PILL}>{tag}</li>
+            ))}
+            {skill.tags.length > CARD_TAG_LIMIT && (
+              <li className={TAG_PILL}>
+                +{skill.tags.length - CARD_TAG_LIMIT}
+                <span className="sr-only"> more</span>
+              </li>
+            )}
+          </ul>
+        )}
       </CardHeader>
       <CardContent className="mt-auto flex-row items-center justify-between gap-2 text-sm text-muted-foreground">
         <p className="truncate font-semibold text-foreground">by @{skill.author.username}</p>
