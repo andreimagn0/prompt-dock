@@ -40,7 +40,8 @@ test("new user can register", async ({ page }) => {
 test("logged out user is sent to login from profile", async ({ page }) => {
     await page.goto("/profile")
 
-    await expect(page).toHaveURL(/\/login/)
+    // next= sends them back to the profile after logging in
+    await expect(page).toHaveURL("/login?next=%2Fprofile")
 })
 
 test("user can log out", async ({ page }) => {

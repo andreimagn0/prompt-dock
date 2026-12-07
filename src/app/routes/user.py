@@ -9,7 +9,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.repository import user as user_repo
-from app.repository.skill import list_public_skills
+from app.repository.skill import list_public_skills, list_user_skills
 from app.schemas.skill import SkillList
 from app.schemas.user import UserPublic, UserResponse, UserUpdate
 
@@ -69,6 +69,19 @@ def delete_profile(
     # Also clear the login cookie so the browser drops it.
     clear_login_cookie(response)
     return {"message": "Account deleted successfully"}
+
+# GET /api/users/me/skills: your own skills, private ones included, newest first (needs a token)
+# declared before /users/{id} so "me" is not read as a user id
+@router.get("/users/me/skills")
+def my_skills(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+) -> SkillList:
+    skills, total = list_user_skills(db, current_user.id, page=page, limit=limit)
+
+    return SkillList(data=skills, page=page, limit=limit, total=total)
 
 # GET /api/users/{id}: public profile, no email shown
 @router.get("/users/{id}")

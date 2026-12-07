@@ -48,3 +48,20 @@ describe("SkillCard", () => {
     expect(screen.queryByText("No ratings yet")).toBeNull()
   })
 })
+
+describe("SkillCard options", () => {
+  it("marks private skills", () => {
+    render(<SkillCard skill={{ ...skill, is_public: false }} />)
+
+    expect(screen.getByText("Private")).toBeTruthy()
+  })
+
+  it("uses an h2 title by default and h3 when asked", () => {
+    const { unmount } = render(<SkillCard skill={skill} />)
+    expect(screen.getByRole("heading", { level: 2, name: "Budget my month" })).toBeTruthy()
+    unmount()
+
+    render(<SkillCard skill={skill} headingLevel="h3" />)
+    expect(screen.getByRole("heading", { level: 3, name: "Budget my month" })).toBeTruthy()
+  })
+})

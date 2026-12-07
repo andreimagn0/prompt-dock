@@ -49,6 +49,25 @@ def list_public_skills(
     if user_id is not None:
         filters.append(Skill.user_id == user_id)
 
+    return _page_of_skills(db, filters, sort=sort, page=page, limit=limit)
+
+
+def list_user_skills(
+    db: Session, user_id: int, *, page: int = 1, limit: int = 10
+) -> tuple[list[Skill], int]:
+    """Return one page of a user's own skills, public and private, newest first.
+
+    Includes private skills, so only call this for the logged-in owner.
+    """
+
+    return _page_of_skills(
+        db, [Skill.user_id == user_id], sort="newest", page=page, limit=limit
+    )
+
+
+def _page_of_skills(
+    db: Session, filters: list, *, sort: str, page: int, limit: int | None
+) -> tuple[list[Skill], int]:
     total = db.scalar(select(func.count()).select_from(Skill).where(*filters))
     query = (
         select(Skill)

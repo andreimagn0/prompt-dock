@@ -14,32 +14,41 @@ import { cn } from "@/lib/utils"
 type Props = {
   skill: Skill
   categoryName?: string
+  // h3 when the card sits under a section heading, like on the welcome hub
+  headingLevel?: "h2" | "h3"
 }
 
 // The title link stretches over the whole card (after:inset-0), so the card is
 // clickable but keyboard and screen reader users get one short link: the title.
 // Any future buttons on the card need `relative z-10` to sit above it.
-export function SkillCard({ skill, categoryName }: Props) {
+export function SkillCard({
+  skill,
+  categoryName,
+  headingLevel: Heading = "h2",
+}: Props) {
   const color = categoryColor(skill.category_id, categoryName)
 
   return (
     <Card className={cn("relative h-full pt-0 ring-[1.5px] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgb(34_38_58/0.3)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring", color.ring)}>
       <div
         data-slot="category-band"
-        className={cn("px-(--card-spacing) py-2.5 text-xs font-bold", color.bg)}
+        className={cn("flex items-center justify-between gap-2 px-(--card-spacing) py-2.5 text-xs font-bold", color.bg)}
       >
-        {categoryName ?? `Category #${skill.category_id}`}
+        <span className="truncate">{categoryName ?? `Category #${skill.category_id}`}</span>
+        {!skill.is_public && (
+          <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-foreground">Private</span>
+        )}
       </div>
       <CardHeader>
         <CardTitle>
-          <h2 className="break-words">
+          <Heading className="break-words">
             <Link
               href={`/skills/${skill.id}`}
               className="outline-none after:absolute after:inset-0"
             >
               {skill.title}
             </Link>
-          </h2>
+          </Heading>
         </CardTitle>
         <CardDescription className="line-clamp-3">
           {skill.description}
