@@ -9,6 +9,7 @@ from app.models.skill import Skill
 from app.models.skill_version import SkillVersion
 from app.models.tag import Tag
 from app.models.user import User
+from app.models.workflow import Workflow
 
 __all__ = [
     "Category",
@@ -20,4 +21,5 @@ __all__ = [
     "SkillVersion",
     "Tag",
     "User",
+    "Workflow",
 ]
