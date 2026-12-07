@@ -23,6 +23,7 @@ def _user_from_token(
     response: Response,
     creds: HTTPAuthorizationCredentials | None,
     db: Session,
+    renew: bool = True,
 ) -> User | None:
     """Find the user from the Authorization header, or from the login cookie.
 
@@ -44,7 +45,7 @@ def _user_from_token(
         return None
 
     half_lifetime = settings.access_token_expire_minutes * 60 / 2
-    if user and not creds and payload["exp"] - time.time() < half_lifetime:
+    if renew and user and not creds and payload["exp"] - time.time() < half_lifetime:
         set_login_cookie(response, user.id)
 
     return user
@@ -58,6 +59,23 @@ def get_current_user(
     ) -> User:
 
     user = _user_from_token(request, response, creds, db)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return user
+
+
+def get_current_user_without_renewing(
+        request: Request,
+        response: Response,
+        creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+        db: Session = Depends(get_db)
+    ) -> User:
+
+    """Like get_current_user, but never renews the login cookie. For checks the
+    page makes on its own (like the notification bell), so an idle tab still
+    times out"""
+
+    user = _user_from_token(request, response, creds, db, renew=False)
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     return user

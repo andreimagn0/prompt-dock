@@ -1,6 +1,10 @@
 from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import DbSession, get_current_user
+from app.core.dependencies import (
+    DbSession,
+    get_current_user,
+    get_current_user_without_renewing,
+)
 from app.models.user import User
 from app.schemas.notification import (
     NotificationResponse,
@@ -18,7 +22,7 @@ router = APIRouter(
 @router.get("", response_model=list[NotificationResponse])
 def list_notifications(
     db: DbSession,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_without_renewing),
 ):
     return NotificationService(db).list_notifications(current_user.id)
 
@@ -26,7 +30,7 @@ def list_notifications(
 @router.get("/unread-count", response_model=NotificationUnreadCount)
 def unread_count(
     db: DbSession,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_without_renewing),
 ):
     return {
         "unread_count": NotificationService(db).unread_count(current_user.id)
