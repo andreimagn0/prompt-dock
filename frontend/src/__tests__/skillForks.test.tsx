@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe } from "@/api/auth"
 import { getSkill, type Skill } from "@/api/skills"
@@ -19,7 +19,7 @@ const original: Skill = {
   id: 7,
   title: "Cold email rewriter",
   description: "Rewrites cold emails",
-  content: "Original prompt",
+  content: "Original prompt for {{topic}}",
   current_version: 1,
   parent_skill_id: null,
   user_id: 1,
@@ -36,7 +36,9 @@ const fork = (id: number, username: string, rating: number | null): ForkedSkill 
   id,
   title: `Fork ${id}`,
   description: `by ${username}`,
-  content: `${username}'s prompt`,
+  content: `${username}'s prompt for {{topic}}`,
+  current_version: 1,
+  is_public: true,
   average_rating: rating,
   created_at: `2026-02-0${id - 10}T00:00:00Z`,
   author: { id, username },
@@ -62,9 +64,30 @@ it("compares the top rated fork with the original", async () => {
 
   expect(await screen.findByRole("heading", { level: 1, name: "2 forks" })).toBeTruthy()
   expect(screen.getByRole("heading", { name: "Original (@jay) vs @sam’s fork" })).toBeTruthy()
-  expect(screen.getByText("Original prompt")).toBeTruthy()
-  expect(screen.getByText("sam's prompt")).toBeTruthy()
+  expect(screen.getByText(/Original prompt/)).toBeTruthy()
+  expect(screen.getByText(/sam's prompt/)).toBeTruthy()
   expect(screen.getByRole("link", { name: "Open fork" }).getAttribute("href")).toBe("/skills/12")
+})
+
+it("renders a navigable remix tree with version and visibility metadata", async () => {
+  renderForks()
+  const tree = await screen.findByRole("list", { name: "Skill remix lineage" })
+  expect(within(tree).getByRole("link", { name: original.title })).toBeTruthy()
+  expect(within(tree).getByRole("link", { name: "Fork 11" }).getAttribute("href")).toBe("/skills/11")
+  expect(tree.textContent).toContain("version 1")
+  expect(tree.textContent).toContain("Public")
+})
+
+it("loads multiple levels of visible descendants", async () => {
+  jest.mocked(getForks).mockImplementation(async (id) => {
+    if (id === 7) return [fork(11, "kai", 4.5)]
+    if (id === 11) return [fork(13, "lee", null)]
+    return []
+  })
+  renderForks()
+  const lineage = await screen.findByRole("list", { name: "Skill remix lineage" })
+  expect(within(lineage).getByRole("link", { name: "Fork 13" }).getAttribute("href")).toBe("/skills/13")
+  expect(getForks).toHaveBeenCalledWith(11)
 })
 
 it("switches the comparison when another fork is picked", async () => {
@@ -73,7 +96,20 @@ it("switches the comparison when another fork is picked", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /@kai/ }))
 
   expect(screen.getByRole("heading", { name: "Original (@jay) vs @kai’s fork" })).toBeTruthy()
-  expect(screen.getByText("kai's prompt")).toBeTruthy()
+  expect(screen.getByText(/kai's prompt/)).toBeTruthy()
+})
+
+it("applies shared inputs and highlights the completed fork difference", async () => {
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: jest.fn().mockResolvedValue(undefined) } })
+  renderForks()
+  fireEvent.change(await screen.findByLabelText("topic"), { target: { value: "solar power" } })
+  const originalResult = screen.getByRole("region", { name: "Completed original skill: Cold email rewriter" })
+  const forkResult = screen.getByRole("region", { name: "Completed fork: Fork 12" })
+  expect(originalResult.textContent).toContain("Original prompt for solar power")
+  expect(forkResult.textContent).toContain("sam's prompt for solar power")
+  expect(within(originalResult).getByText(/Original prompt/).className).toContain("bg-amber-100")
+  fireEvent.click(within(forkResult).getByRole("button", { name: "Copy result" }))
+  expect(navigator.clipboard.writeText).toHaveBeenCalledWith("sam's prompt for solar power")
 })
 
 it("says when there are no forks", async () => {

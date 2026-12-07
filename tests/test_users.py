@@ -4,7 +4,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.auth import verify_password
-from app.models import Category, Comment, Fork, Rating, SavedSkill, Skill, SkillVersion, User
+from app.models import Category, Collection, CollectionItem, Comment, Fork, Rating, SavedSkill, Skill, SkillVersion, User
 
 API = "/api/v1/users"
 V1 = "/api/v1"
@@ -355,8 +355,17 @@ def community(client, db):
     return ids
 
 
+def collect(client, headers, skill_id):
+    collection = client.post(f"{V1}/collections", headers=headers, json={"name": "Keep"}).json()
+    client.post(f"{V1}/collections/{collection['id']}/skills/{skill_id}", headers=headers)
+    return collection["id"]
+
+
 def test_delete_me_removes_dependent_records(client, db, community):
     jay_id = stored_user(db, "jay").id
+    collect(client, community["jay"], community["bob_skill"])
+    bobs_collection = collect(client, community["bob"], community["jay_skill"])
+    client.cookies.clear()
 
     response = client.delete(f"{API}/me", headers=community["jay"])
 
@@ -372,6 +381,10 @@ def test_delete_me_removes_dependent_records(client, db, community):
     for model in (Comment, Rating, SavedSkill, SkillVersion):
         assert count(db, model, model.skill_id == community["jay_skill"]) == 0
     assert count(db, Fork, Fork.original_skill_id == community["jay_skill"]) == 0
+    # jay's collections go; bob keeps his, minus jay's skill
+    assert count(db, Collection, Collection.user_id == jay_id) == 0
+    assert count(db, Collection, Collection.id == bobs_collection) == 1
+    assert count(db, CollectionItem) == 0
     # no row points at a missing user or skill
     assert db.execute(text("PRAGMA foreign_key_check")).all() == []
 

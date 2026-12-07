@@ -49,6 +49,18 @@ describe("SkillCard", () => {
     expect(screen.queryByText("No ratings yet")).toBeNull()
   })
 
+  it("tells the skill page where it was opened from", () => {
+    render(<SkillCard skill={skill} from="/profile" />)
+
+    expect(screen.getByRole("link").getAttribute("href")).toBe(`/skills/${skill.id}?from=%2Fprofile`)
+  })
+
+  it("links straight to the skill without a from page", () => {
+    render(<SkillCard skill={skill} />)
+
+    expect(screen.getByRole("link").getAttribute("href")).toBe(`/skills/${skill.id}`)
+  })
+
   it("shows up to three tags and how many more there are", () => {
     render(
       <SkillCard
