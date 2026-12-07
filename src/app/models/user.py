@@ -61,3 +61,9 @@ class User(Base):
     forks = relationship(
         "Fork", back_populates="user", cascade="all, delete-orphan"
     )
+    notifications = relationship(
+        "Notification",
+        foreign_keys="Notification.recipient_id",
+        back_populates="recipient",
+        cascade="all, delete-orphan",
+    )

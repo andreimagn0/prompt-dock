@@ -1,5 +1,15 @@
 from fastapi import APIRouter
-from app.routes import auth, user, category, skill, community, tag, collection, workflow
+from app.routes import (
+    auth,
+    user,
+    category,
+    skill,
+    community,
+    tag,
+    collection,
+    workflow,
+    notification,
+)
 
 api_router = APIRouter()
 
@@ -11,3 +21,4 @@ api_router.include_router(tag.router)
 api_router.include_router(community.router)
 api_router.include_router(collection.router)
 api_router.include_router(workflow.router)
+api_router.include_router(notification.router)

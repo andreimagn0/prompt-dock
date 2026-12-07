@@ -198,3 +198,18 @@ def test_deleting_account_with_old_cookie_still_logs_out(client):
     assert len(cookies) == 2
     assert cookies[-1].startswith('access_token=""')
     assert "Max-Age=0" in cookies[-1]
+
+
+def test_background_notification_checks_do_not_renew_login(client):
+    # The navbar bell checks every 30 seconds; if that renewed the cookie,
+    # a tab left open would never time out
+    user_id = client.post(f"{API}/register", json=NEW_USER).json()["id"]
+    client.cookies.set("access_token", old_token(user_id, minutes_left=5))
+
+    for path in ("/api/v1/notifications", "/api/v1/notifications/unread-count"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "set-cookie" not in response.headers
+
+    # a real action still keeps an active user logged in
+    assert "access_token=" in client.put("/api/v1/notifications/read-all").headers["set-cookie"]

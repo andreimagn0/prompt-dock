@@ -1,4 +1,3 @@
-
 """Business logic for community features."""
 
 from fastapi import HTTPException
@@ -16,6 +15,7 @@ from app.schemas.community import (
     RatingCreate,
     SkillVersionCreate,
 )
+from app.services.notification import NotificationService
 
 # matches the copy title the frontend used before the server made the copy;
 # 93 + len(" (Fork)") fits the 100-character title column
@@ -31,6 +31,7 @@ class CommunityService:
     def __init__(self, db: Session):
         self.db = db
         self.repo = CommunityRepository(db)
+        self.notifications = NotificationService(db)
 
     def list_comments(self, skill_id: int):
         self._require_skill(skill_id)
@@ -39,13 +40,24 @@ class CommunityService:
     def create_comment(
         self, skill_id: int, user_id: int, data: CommentCreate
     ):
-        self._require_skill(skill_id)
+        skill = self._require_skill(skill_id)
+
         comment = Comment(
             skill_id=skill_id,
             user_id=user_id,
             content=data.content,
         )
-        return self.repo.add(comment)
+        comment = self.repo.add(comment)
+
+        self.notifications.create_event(
+            event_type="comment",
+            actor_id=user_id,
+            recipient_id=skill.user_id,
+            target_skill_id=skill.id,
+            event_key=f"comment:{comment.id}",
+        )
+
+        return comment
 
     def update_comment(
         self, comment_id: int, user_id: int, data: CommentUpdate
@@ -68,12 +80,24 @@ class CommunityService:
         """PUT semantics: one rating per user per skill, replaced on repeat."""
 
         skill = self._require_visible_skill(skill_id, user_id)
+
         if skill.user_id == user_id:
             raise HTTPException(
                 status_code=403,
                 detail="You can't rate your own skill.",
             )
-        return self.repo.upsert_rating(skill_id, user_id, data.value)
+
+        rating = self.repo.upsert_rating(skill_id, user_id, data.value)
+
+        self.notifications.create_event(
+            event_type="rating",
+            actor_id=user_id,
+            recipient_id=skill.user_id,
+            target_skill_id=skill.id,
+            event_key=f"rating:{rating.id}",
+        )
+
+        return rating
 
     def get_my_rating(self, skill_id: int, user_id: int):
         """The user's own rating for a skill, or None if they haven't rated it."""
@@ -102,11 +126,13 @@ class CommunityService:
 
     def unsave_skill(self, skill_id: int, user_id: int):
         saved = self.repo.get_saved_skill(skill_id, user_id)
+
         if not saved:
             raise HTTPException(
                 status_code=404,
                 detail="Saved skill not found.",
             )
+
         self.repo.delete(saved)
 
     def list_saved_skills(self, user_id: int):
@@ -170,12 +196,26 @@ class CommunityService:
 
         if forked_skill_id is None:
             try:
-                return self.repo.create_fork_copy(
-                    original, user_id, fork_title(original.title)
+                fork = self.repo.create_fork_copy(
+                    original,
+                    user_id,
+                    fork_title(original.title),
                 )
+
+                self.notifications.create_event(
+                    event_type="fork",
+                    actor_id=user_id,
+                    recipient_id=original.user_id,
+                    target_skill_id=original.id,
+                    event_key=f"fork:{fork.id}",
+                )
+
+                return fork
+
             except IntegrityError:
                 raise HTTPException(
-                    status_code=409, detail="Could not create fork."
+                    status_code=409,
+                    detail="Could not create fork.",
                 )
 
         forked = self._require_visible_skill(forked_skill_id, user_id)
@@ -186,7 +226,8 @@ class CommunityService:
             or self.repo.get_fork_by_forked_skill(forked.id) is not None
         ):
             raise HTTPException(
-                status_code=409, detail="This skill is already a fork."
+                status_code=409,
+                detail="This skill is already a fork.",
             )
 
         if self._is_ancestor(forked, original):
@@ -196,10 +237,22 @@ class CommunityService:
             )
 
         try:
-            return self.repo.link_fork(original, forked, user_id)
+            fork = self.repo.link_fork(original, forked, user_id)
+
+            self.notifications.create_event(
+                event_type="fork",
+                actor_id=user_id,
+                recipient_id=original.user_id,
+                target_skill_id=original.id,
+                event_key=f"fork:{fork.id}",
+            )
+
+            return fork
+
         except IntegrityError:
             raise HTTPException(
-                status_code=409, detail="Could not create fork."
+                status_code=409,
+                detail="Could not create fork.",
             )
 
     @staticmethod
@@ -208,20 +261,25 @@ class CommunityService:
 
         seen: set[int] = set()
         current: Skill | None = skill
+
         while current is not None and current.id not in seen:
             if current.id == candidate.id:
                 return True
+
             seen.add(current.id)
             current = current.parent_skill
+
         return False
 
     def _require_skill(self, skill_id: int):
         skill = self.repo.get_skill(skill_id)
+
         if not skill:
             raise HTTPException(
                 status_code=404,
                 detail="Skill not found.",
             )
+
         return skill
 
     def _require_visible_skill(
@@ -250,11 +308,13 @@ class CommunityService:
 
     def _require_comment(self, comment_id: int):
         comment = self.repo.get_comment(comment_id)
+
         if not comment:
             raise HTTPException(
                 status_code=404,
                 detail="Comment not found.",
             )
+
         return comment
 
     @staticmethod
