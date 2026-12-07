@@ -159,7 +159,7 @@ def test_comment_cannot_be_updated_by_another_user(
 
 def test_rate_skill(client: TestClient, session: Session) -> None:
     user = make_user(session)
-    skill = make_skill(session, user, make_category(session))
+    skill = make_skill(session, make_user(session, "bob"), make_category(session))
 
     response = client.put(
         f"/community/skills/{skill.id}/rating",
@@ -246,7 +246,9 @@ def test_skill_shows_average_rating(
     skill = make_skill(session, owner, make_category(session))
 
     client.put(
-        f"/community/skills/{skill.id}/rating", json={"value": 4}, headers=auth(owner)
+        f"/community/skills/{skill.id}/rating",
+        json={"value": 4},
+        headers=auth(make_user(session, "jay")),
     )
     client.put(
         f"/community/skills/{skill.id}/rating", json={"value": 5}, headers=auth(other)
@@ -773,7 +775,7 @@ def test_valid_rating_values_are_accepted(
     client: TestClient, session: Session, value: int
 ) -> None:
     user = make_user(session)
-    skill = make_skill(session, user, make_category(session))
+    skill = make_skill(session, make_user(session, "bob"), make_category(session))
 
     response = rate(client, user, skill.id, value)
 
@@ -818,15 +820,18 @@ def test_rating_another_users_private_skill_is_not_found(
     assert count(session, Rating) == 0
 
 
-def test_owner_can_rate_own_private_skill(
-    client: TestClient, session: Session
+@pytest.mark.parametrize("is_public", [True, False])
+def test_owner_cannot_rate_own_skill(
+    client: TestClient, session: Session, is_public: bool
 ) -> None:
     owner = make_user(session)
-    skill = make_skill(session, owner, make_category(session), is_public=False)
+    skill = make_skill(session, owner, make_category(session), is_public=is_public)
 
-    response = rate(client, owner, skill.id, 4)
+    response = rate(client, owner, skill.id, 5)
 
-    assert response.status_code == 200
+    assert response.status_code == 403
+    assert response.json()["detail"] == "You can't rate your own skill."
+    assert count(session, Rating) == 0
 
 
 def test_rating_again_updates_the_existing_rating(
@@ -852,11 +857,12 @@ def test_average_rating_follows_updates(
     owner = make_user(session, "andrei")
     second_user = make_user(session, "fadi")
     third_user = make_user(session, "jay")
+    first_user = make_user(session, "bob")
     skill = make_skill(session, owner, make_category(session))
 
     assert client.get(f"/skills/{skill.id}").json()["average_rating"] is None
 
-    rate(client, owner, skill.id, 5)
+    rate(client, first_user, skill.id, 5)
     rate(client, second_user, skill.id, 4)
     rate(client, third_user, skill.id, 1)
     assert client.get(f"/skills/{skill.id}").json()["average_rating"] == (

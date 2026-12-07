@@ -5,10 +5,11 @@ import { SkillCard } from "./SkillCard"
 type Props = {
   skills: Skill[]
   categories?: Category[]
+  from?: string
   headingLevel?: "h2" | "h3"
 }
 
-export function SkillGrid({ skills, categories = [], headingLevel }: Props) {
+export function SkillGrid({ skills, categories = [], from, headingLevel }: Props) {
   const categoryNames = new Map(categories.map((c) => [c.id, c.name]))
 
   return (
@@ -18,6 +19,7 @@ export function SkillGrid({ skills, categories = [], headingLevel }: Props) {
           <SkillCard
             skill={skill}
             categoryName={categoryNames.get(skill.category_id)}
+            from={from}
             headingLevel={headingLevel}
           />
         </li>
