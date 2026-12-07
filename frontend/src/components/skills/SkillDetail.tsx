@@ -7,6 +7,7 @@ import { PencilIcon, StarIcon } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { isNotFoundError } from "@/api/api"
 import { getSkill, type Skill } from "@/api/skills"
+import { tagHref } from "@/lib/discoveryQuery"
 import { ErrorState } from "@/components/common/ErrorState"
 import { LoadingState } from "@/components/common/LoadingState"
 import { Badge } from "@/components/ui/badge"
@@ -109,6 +110,21 @@ export function SkillDetail({ skillId }: Props) {
                   <CategoryName categoryId={skill.category_id} />
                 </Badge>
                 {!skill.is_public && <Badge variant="outline">Private</Badge>}
+                {skill.tags.length > 0 && (
+                  <ul aria-label="Tags" className="flex flex-wrap gap-1">
+                    {skill.tags.map((tag) => (
+                      <li key={tag}>
+                        <Badge
+                          variant="outline"
+                          render={<Link href={tagHref(tag)} />}
+                        >
+                          <span className="sr-only">Skills tagged </span>
+                          {tag}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {skill.average_rating !== null && (
                   <span className="flex items-center gap-1 text-muted-foreground">
                     <StarIcon className="size-4" aria-hidden="true" />

@@ -17,6 +17,7 @@ import { ErrorState } from "@/components/common/ErrorState"
 import { LoadingState } from "@/components/common/LoadingState"
 import { buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { sameTags } from "@/lib/tags"
 import { BackToSkills } from "./BackToSkills"
 import { DeleteSkillButton } from "./DeleteSkillButton"
 import { SkillForm } from "./SkillForm"
@@ -55,6 +56,7 @@ function changedFields(skill: Skill, values: SkillInput): Partial<SkillInput> {
   if (values.category_id !== skill.category_id)
     changes.category_id = values.category_id
   if (values.is_public !== skill.is_public) changes.is_public = values.is_public
+  if (!sameTags(values.tags, skill.tags)) changes.tags = values.tags
   return changes
 }
 
@@ -166,6 +168,7 @@ export function EditSkill({ skillId }: Props) {
                 content: state.skill.content,
                 category_id: state.skill.category_id,
                 is_public: state.skill.is_public,
+                tags: state.skill.tags,
               }}
               submitLabel="Save changes"
               pendingLabel="Saving..."

@@ -51,6 +51,7 @@ const skill: Skill = {
   author: { id: 1, username: "alice" },
   category_id: 2,
   is_public: true,
+  tags: [],
   average_rating: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-02-01T00:00:00Z",
@@ -146,6 +147,33 @@ describe("SkillDetail", () => {
     })
 
     expect(category.getAttribute("href")).toBe("/categories/2")
+  })
+
+  it("links each tag to skills with that tag", async () => {
+    jest
+      .mocked(getSkill)
+      .mockResolvedValue({ ...skill, tags: ["budgeting", "code-review"] })
+
+    renderDetail()
+
+    const tags = within(await screen.findByRole("list", { name: "Tags" }))
+    expect(
+      tags
+        .getByRole("link", { name: "Skills tagged budgeting" })
+        .getAttribute("href")
+    ).toBe("/?tag=budgeting")
+    expect(
+      tags
+        .getByRole("link", { name: "Skills tagged code-review" })
+        .getAttribute("href")
+    ).toBe("/?tag=code-review")
+  })
+
+  it("shows no tag list for an untagged skill", async () => {
+    renderDetail()
+
+    await screen.findByRole("heading", { name: "Budget my month" })
+    expect(screen.queryByRole("list", { name: "Tags" })).toBeNull()
   })
 
   it("falls back to the ID when the category can't be loaded", async () => {

@@ -31,9 +31,11 @@ from app.models import (
     SavedSkill,
     Skill,
     SkillVersion,
+    Tag,
     User,
 )
 from app.repository import community as community_repository
+from app.repository.tag import get_or_create_tags
 from app.seed import seed
 from tests.test_community import auth, count, make_category, make_skill, make_user
 from tests.test_seed import counts
@@ -315,6 +317,50 @@ def test_rating_persists_and_is_returned_on_later_requests(
     assert mine.json()["value"] == 5
     assert client.get(f"/skills/{skill.id}").json()["average_rating"] == 5.0
     assert count(session, Rating) == 1
+
+
+# tags and discovery
+
+
+def test_adding_an_existing_tag_from_another_session_reuses_it(
+    sessions: sessionmaker,
+) -> None:
+    with sessions() as first, sessions() as second:
+        [made] = get_or_create_tags(first, ["email"])
+        first.commit()
+
+        # the second session would hit the unique constraint without ON CONFLICT
+        [found] = get_or_create_tags(second, ["email", "ai"])[:1]
+        second.commit()
+
+        assert found.id == made.id
+        assert count(second, Tag) == 2
+
+
+def test_tag_filter_search_and_rating_sort_on_postgres(
+    client: TestClient, session: Session
+) -> None:
+    owner = make_user(session, "andrei")
+    rater = make_user(session, "fadi")
+    category = make_category(session)
+    rated = make_skill(session, owner, category)
+    unrated = make_skill(session, owner, category)
+    session.add(Rating(skill_id=rated.id, user_id=rater.id, value=4))
+    session.commit()
+    for skill_id in (rated.id, unrated.id):
+        client.put(
+            f"/skills/{skill_id}", json={"tags": ["Email", "AI"]}, headers=auth(owner)
+        )
+
+    by_rating = client.get("/skills", params={"sort": "rating"}).json()["data"]
+    by_tags = client.get("/skills", params=[("tag", "email"), ("tag", "ai")])
+    by_search = client.get("/skills", params={"search": "EMA"})
+
+    # PostgreSQL puts NULLs first in DESC order unless told otherwise
+    assert [s["id"] for s in by_rating] == [rated.id, unrated.id]
+    assert by_tags.json()["total"] == 2
+    assert by_search.json()["total"] == 2
+    assert count(session, Tag) == 2
 
 
 # presentation seed

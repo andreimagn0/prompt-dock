@@ -13,6 +13,7 @@ const skill: Skill = {
   author: { id: 1, username: "alice" },
   category_id: 2,
   is_public: true,
+  tags: [],
   average_rating: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -32,5 +33,22 @@ describe("SkillCard", () => {
 
     expect(screen.getByText(/4\.3/)).toBeTruthy()
     expect(screen.queryByText("No ratings yet")).toBeNull()
+  })
+
+  it("shows up to three tags and how many more there are", () => {
+    render(
+      <SkillCard
+        skill={{ ...skill, tags: ["ai", "budgeting", "money", "planning", "tips"] }}
+      />
+    )
+
+    const tags = screen.getByRole("list", { name: "Tags" })
+    expect(tags.textContent).toBe("aibudgetingmoney+2 more")
+  })
+
+  it("shows no tag list for an untagged skill", () => {
+    render(<SkillCard skill={skill} />)
+
+    expect(screen.queryByRole("list", { name: "Tags" })).toBeNull()
   })
 })

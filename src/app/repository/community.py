@@ -112,8 +112,8 @@ class CommunityRepository:
     def create_fork_copy(self, original: Skill, user_id: int, title: str) -> Fork:
         """Copy a skill for user_id and record the fork in one transaction.
 
-        Only the skill's own fields are copied. Ratings, comments, saves,
-        versions, and ownership stay with the original.
+        Only the skill's own fields and its tags are copied. Ratings,
+        comments, saves, versions, and ownership stay with the original.
         """
 
         copy = Skill(
@@ -124,6 +124,7 @@ class CommunityRepository:
             is_public=original.is_public,
             user_id=user_id,
             parent_skill_id=original.id,
+            tags=list(original.tags),
         )
         try:
             self.db.add(copy)

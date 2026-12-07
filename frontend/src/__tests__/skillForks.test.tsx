@@ -26,6 +26,7 @@ const original: Skill = {
   author: { id: 1, username: "jay" },
   category_id: 2,
   is_public: true,
+  tags: [],
   average_rating: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",

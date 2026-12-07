@@ -126,7 +126,96 @@ def test_create_skill_unknown_category_is_400(
     assert response.status_code == 400
 
 
+def test_create_skill_with_tags(client: TestClient, session: Session) -> None:
+    user = make_user(session)
+    category = make_category(session)
+
+    response = client.post(
+        "/skills",
+        json=skill_body(category, tags=["Writing", "Code Review", "writing"]),
+        headers=auth(user),
+    )
+
+    assert response.status_code == 201
+    assert response.json()["tags"] == ["code-review", "writing"]
+    skill_id = response.json()["id"]
+    assert client.get(f"/skills/{skill_id}").json()["tags"] == [
+        "code-review",
+        "writing",
+    ]
+
+
+def test_create_skill_without_tags_has_none(
+    client: TestClient, session: Session
+) -> None:
+    user = make_user(session)
+
+    response = client.post(
+        "/skills", json=skill_body(make_category(session)), headers=auth(user)
+    )
+
+    assert response.json()["tags"] == []
+
+
+@pytest.mark.parametrize(
+    ("tags", "message"),
+    [
+        (["ok", "not ok!"], "Tags can only use letters, numbers"),
+        (["x" * 31], "Tags must be 30 characters or fewer."),
+        ([""], "Tags cannot be empty."),
+        ([f"tag{n}" for n in range(11)], "at most 10 items"),
+    ],
+)
+def test_create_skill_rejects_invalid_tags(
+    client: TestClient, session: Session, tags: list[str], message: str
+) -> None:
+    user = make_user(session)
+
+    response = client.post(
+        "/skills",
+        json=skill_body(make_category(session), tags=tags),
+        headers=auth(user),
+    )
+
+    assert response.status_code == 422
+    assert message in response.json()["detail"][0]["msg"]
+
+
 # update
+
+
+def test_owner_replaces_and_clears_tags(client: TestClient, session: Session) -> None:
+    user = make_user(session)
+    category = make_category(session)
+    skill_id = client.post(
+        "/skills", json=skill_body(category, tags=["a", "b"]), headers=auth(user)
+    ).json()["id"]
+
+    renamed = client.put(
+        f"/skills/{skill_id}", json={"title": "Renamed"}, headers=auth(user)
+    )
+    replaced = client.put(
+        f"/skills/{skill_id}", json={"tags": ["c", "B"]}, headers=auth(user)
+    )
+    cleared = client.put(f"/skills/{skill_id}", json={"tags": []}, headers=auth(user))
+
+    assert renamed.json()["tags"] == ["a", "b"]
+    assert replaced.json()["tags"] == ["b", "c"]
+    assert cleared.status_code == 200
+    assert cleared.json()["tags"] == []
+    assert cleared.json()["current_version"] == 4
+
+
+def test_update_rejects_invalid_tags(client: TestClient, session: Session) -> None:
+    user = make_user(session)
+    skill = make_skill(session, user, make_category(session))
+
+    response = client.put(
+        f"/skills/{skill.id}", json={"tags": ["bad tag!"]}, headers=auth(user)
+    )
+
+    assert response.status_code == 422
+    assert client.get(f"/skills/{skill.id}").json()["current_version"] == 1
 
 
 def test_owner_updates_skill(client: TestClient, session: Session) -> None:

@@ -11,6 +11,8 @@ export type Skill = {
   author: { id: number; username: string }
   category_id: number
   is_public: boolean
+  // tag names, alphabetical
+  tags: string[]
   average_rating: number | null
   created_at: string
   updated_at: string
@@ -23,27 +25,35 @@ export type SkillList = {
   total: number
 }
 
-// "rating" and "trending" exist in the API spec but the backend rejects them for now
-export type SkillSort = "newest" | "oldest" | "title"
+// "rating" is highest rated, "updated" is recently updated, and "popular"
+// counts saves, ratings, and forks. "trending" is in the API spec but the
+// backend rejects it for now.
+export type SkillSort =
+  "newest" | "updated" | "rating" | "popular" | "oldest" | "title"
 
 export type SkillQueryParams = {
   search?: string
   category_id?: number
+  // a skill must have every tag listed
+  tags?: string[]
   sort?: SkillSort
   page?: number
   limit?: number
 }
 
-// Drop empty values so only filters that are actually set reach the API
-function buildSkillParams(params: SkillQueryParams): SkillQueryParams {
-  const query: SkillQueryParams = {}
+// Drop empty values so only filters that are actually set reach the API.
+// Tags go out as a repeated "tag" parameter: ?tag=ai&tag=email
+export function buildSkillParams(params: SkillQueryParams): URLSearchParams {
+  const query = new URLSearchParams()
   const search = params.search?.trim()
 
-  if (search) query.search = search
-  if (params.category_id !== undefined) query.category_id = params.category_id
-  if (params.sort) query.sort = params.sort
-  if (params.page !== undefined) query.page = params.page
-  if (params.limit !== undefined) query.limit = params.limit
+  if (search) query.set("search", search)
+  if (params.category_id !== undefined)
+    query.set("category_id", String(params.category_id))
+  for (const tag of params.tags ?? []) query.append("tag", tag)
+  if (params.sort) query.set("sort", params.sort)
+  if (params.page !== undefined) query.set("page", String(params.page))
+  if (params.limit !== undefined) query.set("limit", String(params.limit))
 
   return query
 }
@@ -77,6 +87,8 @@ export type SkillInput = {
   content: string
   category_id: number
   is_public: boolean
+  // normalized names; on PUT, sending tags replaces them all
+  tags: string[]
 }
 
 // POST /skills (requires login). Returns the created skill.
