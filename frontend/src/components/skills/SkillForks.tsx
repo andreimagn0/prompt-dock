@@ -13,8 +13,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { SkillBreadcrumb } from "./SkillBreadcrumb"
 import { SkillNotFound } from "./SkillNotFound"
-import { PromptText } from "./PromptText"
 import { StarIcon } from "lucide-react"
+import { SkillPromptComparison } from "./SkillPromptComparison"
 
 type Props = { skillId: number }
 type Sort = "rated" | "new"
@@ -41,9 +41,6 @@ function stars(rating: number | null) {
     </span>
   )
 }
-
-const contentBox =
-  "min-h-40 rounded-[20px] border-[1.5px] bg-card p-5"
 
 // All forks of a skill: pick one on the left to compare it with the original.
 export function SkillForks({ skillId }: Props) {
@@ -186,16 +183,12 @@ export function SkillForks({ skillId }: Props) {
               Original (@{original.author.username}) vs @{selected.author.username}’s fork
             </h2>
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="min-w-0 space-y-2">
-                <h3 className="text-sm text-muted-foreground">Original: {original.title}</h3>
-                <div className={contentBox}><PromptText text={original.content} /></div>
-              </div>
-              <div className="min-w-0 space-y-2">
-                <h3 className="text-sm text-muted-foreground">Fork: {selected.title}</h3>
-                <div className={contentBox}><PromptText text={selected.content} /></div>
-              </div>
-            </div>
+            <SkillPromptComparison
+              leftTitle={`original skill: ${original.title}`}
+              leftContent={original.content}
+              rightTitle={`fork: ${selected.title}`}
+              rightContent={selected.content}
+            />
 
             <p className="flex justify-end text-sm">{stars(selected.average_rating)}</p>
 

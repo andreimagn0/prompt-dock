@@ -20,7 +20,7 @@ import {
   type SkillVersion,
 } from "@/api/community"
 import { Button } from "@/components/ui/button"
-import { findVariables, applyPromptVariables } from "@/lib/promptVariables"
+import { SkillPromptComparison } from "./SkillPromptComparison"
 import { SkillComments } from "./SkillComments"
 
 type Props = {
@@ -52,8 +52,6 @@ export function SkillCommunity({ skill, children, details }: Props) {
 
   const [versions, setVersions] = useState<SkillVersion[]>([])
   const [compareVersions, setCompareVersions] = useState<[number, number]>([0, 0])
-  const [playgroundValues, setPlaygroundValues] = useState<Record<string, string>>({})
-  const [comparisonMessage, setComparisonMessage] = useState("")
   const [versionsLoading, setVersionsLoading] = useState(true)
   const [versionsError, setVersionsError] = useState("")
   const [versionPending, setVersionPending] = useState(false)
@@ -243,24 +241,6 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const comparedVersions = compareVersions.map((number) =>
     versions.find((version) => version.version_number === number)
   )
-  const names = new Set<string>()
-  comparedVersions.forEach((version) => {
-    if (version?.content) findVariables(version.content).forEach((name) => names.add(name))
-  })
-  const comparisonVariables = [...names]
-  const completedPrompts = comparedVersions.map((version) =>
-    version?.content ? applyPromptVariables(version.content, playgroundValues) : ""
-  )
-
-  async function copyCompletedPrompt(value: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-      setComparisonMessage(`${label} copied.`)
-    } catch {
-      setComparisonMessage("Clipboard access failed. Please copy the result manually.")
-    }
-  }
-
   // Comments sit below both columns, so on phones the actions come before them
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -377,29 +357,12 @@ export function SkillCommunity({ skill, children, details }: Props) {
                   )
                 })}
               </div>
-              {comparisonVariables.length > 0 && (
-                <fieldset className="space-y-2 rounded-md border p-3">
-                  <legend className="px-1 text-sm font-medium">Same sample input for both versions</legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {comparisonVariables.map((name) => (
-                      <label key={name} className="space-y-1 text-sm">
-                        <span>{name}</span>
-                        <input className="h-9 w-full rounded-md border bg-background px-3" value={playgroundValues[name] ?? ""} onChange={(event) => setPlaygroundValues((previous) => ({ ...previous, [name]: event.target.value }))} />
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2" aria-label="Completed prompt comparison">
-                {completedPrompts.map((prompt, index) => (
-                  <section key={compareVersions[index]} className="min-w-0 space-y-2 rounded-md border p-3" aria-label={`Completed version ${compareVersions[index]}`}>
-                    <h4 className="font-medium">Completed version {compareVersions[index]}</h4>
-                    <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-sm">{prompt || "Choose two saved versions to preview."}</pre>
-                    <Button type="button" variant="outline" size="sm" onClick={() => void copyCompletedPrompt(prompt, `Version ${compareVersions[index]}`)} disabled={!prompt}>Copy result</Button>
-                  </section>
-                ))}
-              </div>
-              <p className="sr-only" role="status" aria-live="polite">{comparisonMessage}</p>
+              <SkillPromptComparison
+                leftTitle={`version ${comparedVersions[0].version_number}`}
+                leftContent={comparedVersions[0].content ?? ""}
+                rightTitle={`version ${comparedVersions[1].version_number}`}
+                rightContent={comparedVersions[1].content ?? ""}
+              />
             </section>
           )}
 
