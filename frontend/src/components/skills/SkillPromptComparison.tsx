@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { toast } from "sonner"
 import { findVariables, applyPromptVariables } from "@/lib/promptVariables"
 import { Button } from "@/components/ui/button"
 
@@ -16,18 +17,17 @@ export function SkillPromptComparison({
   rightContent: string
 }) {
   const [values, setValues] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState("")
   const names = new Set([...findVariables(leftContent), ...findVariables(rightContent)])
   const leftResult = applyPromptVariables(leftContent, values)
   const rightResult = applyPromptVariables(rightContent, values)
   const changed = leftResult !== rightResult
 
-  async function copy(value: string, title: string) {
+  async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value)
-      setMessage(`${title} copied.`)
+      toast.success("Result copied")
     } catch {
-      setMessage("Clipboard access failed. Please copy the result manually.")
+      toast.error("Couldn't copy. Please copy the result manually.")
     }
   }
 
@@ -41,10 +41,9 @@ export function SkillPromptComparison({
         {([{ title: leftTitle, value: leftResult }, { title: rightTitle, value: rightResult }]).map((result, index) => <section key={`${result.title}-${index}`} className="min-w-0 space-y-2 rounded-lg border p-3" aria-label={`Completed ${result.title}`}>
           <h3 className="font-semibold">Completed {result.title}</h3>
           <pre className={`max-h-80 overflow-auto whitespace-pre-wrap break-words rounded p-3 text-sm ${changed ? "bg-amber-100 text-foreground dark:bg-amber-950" : "bg-muted"}`}>{result.value}</pre>
-          <Button type="button" variant="outline" size="sm" onClick={() => void copy(result.value, result.title)}>Copy result</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void copy(result.value)}>Copy result</Button>
         </section>)}
       </div>
-      <p className="sr-only" role="status" aria-live="polite">{message}</p>
     </section>
   )
 }

@@ -290,7 +290,7 @@ describe("SkillDetail", () => {
         within(community).getByRole("heading", { level: 2, name })
       ).toBeTruthy()
     }
-    for (const name of ["Skill content", "Saved versions", "Comments"]) {
+    for (const name of ["Skill content", "Comments"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy()
     }
   })
@@ -357,11 +357,21 @@ describe("SkillDetail", () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/skills/7/forks"))
   })
 
-  it("explains the current version when no snapshots are saved", async () => {
+  it("shows the owner how to save a snapshot when there are none", async () => {
+    jest.mocked(getMe).mockResolvedValue(loggedInUser)
     renderDetail()
 
     expect(await screen.findByText("No snapshots saved yet.")).toBeTruthy()
     expect(screen.getByText(/this skill is on version 3/)).toBeTruthy()
+  })
+
+  it("hides saved versions from visitors when there are none", async () => {
+    renderDetail()
+    await screen.findByRole("heading", { level: 2, name: "Comments" })
+    await waitFor(() => expect(getVersions).toHaveBeenCalled())
+
+    expect(screen.queryByRole("heading", { name: "Saved versions" })).toBeNull()
+    expect(screen.queryByText("No snapshots saved yet.")).toBeNull()
   })
 
   it("stops the owner from saving the same snapshot twice", async () => {

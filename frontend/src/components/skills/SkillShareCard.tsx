@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import QRCode from "qrcode"
-import { CopyIcon, DownloadIcon, Share2Icon } from "lucide-react"
+import { CopyIcon, DownloadIcon } from "lucide-react"
 import type { Skill } from "@/api/skills"
 import { Button } from "@/components/ui/button"
 
@@ -18,20 +18,6 @@ export function SkillShareCard({ skill, categoryName }: { skill: Skill; category
       .then(setQr)
       .catch(() => setMessage("Unable to create a QR code for this link."))
   }, [skill.id, skill.is_public])
-
-  async function share() {
-    const url = shareUrl(skill.id)
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: skill.title, text: skill.description, url })
-        setMessage("Skill shared.")
-      } catch (error) {
-        if (error instanceof Error && error.name !== "AbortError") setMessage("Unable to share this skill.")
-      }
-      return
-    }
-    await copyLink()
-  }
 
   async function copyLink() {
     try {
@@ -101,7 +87,6 @@ export function SkillShareCard({ skill, categoryName }: { skill: Skill; category
         {qr ? <Image src={qr} alt={`QR code linking to ${skill.title}`} width={144} height={144} unoptimized className="size-36 self-center rounded bg-white p-2 sm:self-auto" /> : <p role="status" className="text-sm">Preparing QR code…</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => void share()} disabled={!qr}><Share2Icon aria-hidden="true" /> Share</Button>
         <Button type="button" variant="outline" onClick={() => void copyLink()} disabled={!qr}><CopyIcon aria-hidden="true" /> Copy link</Button>
         <Button type="button" onClick={() => void downloadCard()} disabled={!qr}><DownloadIcon aria-hidden="true" /> Download card</Button>
       </div>
