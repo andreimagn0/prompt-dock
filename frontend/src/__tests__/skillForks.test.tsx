@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { toast } from "sonner"
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe } from "@/api/auth"
 import { getSkill, type Skill } from "@/api/skills"
@@ -10,6 +11,7 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   usePathname: () => "/",
 }))
+jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }))
 jest.mock("@/api/auth", () => ({ login: jest.fn(), getMe: jest.fn() }))
 jest.mock("@/api/skills", () => ({ getSkill: jest.fn() }))
 jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
@@ -110,6 +112,7 @@ it("applies shared inputs and highlights the completed fork difference", async (
   expect(within(originalResult).getByText(/Original prompt/).className).toContain("bg-amber-100")
   fireEvent.click(within(forkResult).getByRole("button", { name: "Copy result" }))
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith("sam's prompt for solar power")
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Result copied"))
 })
 
 it("says when there are no forks", async () => {

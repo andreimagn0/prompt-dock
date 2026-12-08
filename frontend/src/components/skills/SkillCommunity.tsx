@@ -241,6 +241,9 @@ export function SkillCommunity({ skill, children, details }: Props) {
   const currentSnapshotSaved = versions.some(
     (version) => version.version_number === skill.current_version
   )
+  // Visitors only see this section when there's something in it; the owner
+  // always does, since it's where they save snapshots
+  const showVersions = isOwner || versions.length > 0
   const comparedVersions = compareVersions.map((number) =>
     versions.find((version) => version.version_number === number)
   )
@@ -250,6 +253,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
       <div className="min-w-0 space-y-8">
         {children}
 
+        {showVersions && (
         <section id="skill-versions" className="space-y-3" aria-labelledby="skill-versions-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="skill-versions-heading" className="text-lg font-semibold">
@@ -375,6 +379,7 @@ export function SkillCommunity({ skill, children, details }: Props) {
             </p>
           )}
         </section>
+        )}
       </div>
 
       <aside className="space-y-4 lg:row-span-2" aria-label="Community">

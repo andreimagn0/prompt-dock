@@ -22,6 +22,9 @@ describe("SkillShareCard", () => {
     render(<SkillShareCard skill={skill} categoryName="Research" />)
     expect(await screen.findByRole("img", { name: "QR code linking to Research assistant" })).toBeTruthy()
     expect(screen.getByText("by @alice · Research")).toBeTruthy()
+    // Share lives in the action bar above; the card keeps what only it has
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Download card" })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
     // the plain skill link, without the page's ?from= back link
     const link = `${window.location.origin}/skills/42`
