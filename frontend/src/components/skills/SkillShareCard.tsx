@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import QRCode from "qrcode"
-import { CopyIcon, DownloadIcon } from "lucide-react"
+import { toast } from "sonner"
+import { CopyIcon, DownloadIcon, Share2Icon } from "lucide-react"
 import type { Skill } from "@/api/skills"
 import { Button } from "@/components/ui/button"
 
@@ -25,6 +26,24 @@ export function SkillShareCard({ skill, categoryName }: { skill: Skill; category
       setMessage("Link copied.")
     } catch {
       setMessage("Clipboard access failed. Please copy the address from your browser.")
+    }
+  }
+
+  async function copySkill() {
+    try {
+      await navigator.clipboard.writeText(skill.content)
+      toast.success("Skill copied")
+    } catch {
+      toast.error("Couldn't copy. Please copy it manually.")
+    }
+  }
+
+  async function share() {
+    if (!navigator.share) return copyLink()
+    try {
+      await navigator.share({ title: skill.title, text: skill.description, url: shareUrl(skill.id) })
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") toast.error("Couldn't share this skill.")
     }
   }
 
@@ -87,6 +106,8 @@ export function SkillShareCard({ skill, categoryName }: { skill: Skill; category
         {qr ? <Image src={qr} alt={`QR code linking to ${skill.title}`} width={144} height={144} unoptimized className="size-36 self-center rounded bg-white p-2 sm:self-auto" /> : <p role="status" className="text-sm">Preparing QR code…</p>}
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => void copySkill()}><CopyIcon aria-hidden="true" /> Copy</Button>
+        <Button type="button" variant="outline" onClick={() => void share()}><Share2Icon aria-hidden="true" /> Share</Button>
         <Button type="button" variant="outline" onClick={() => void copyLink()} disabled={!qr}><CopyIcon aria-hidden="true" /> Copy link</Button>
         <Button type="button" onClick={() => void downloadCard()} disabled={!qr}><DownloadIcon aria-hidden="true" /> Download card</Button>
       </div>

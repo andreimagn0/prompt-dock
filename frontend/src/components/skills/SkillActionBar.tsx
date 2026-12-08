@@ -6,7 +6,6 @@ import {
   CopyIcon,
   GitForkIcon,
   HeartIcon,
-  Share2Icon,
   StarIcon,
 } from "lucide-react"
 import type { Skill } from "@/api/skills"
@@ -30,45 +29,23 @@ export function SkillActionBar({ skill, isOwner, loggedIn }: Props) {
     }
   }
 
-  async function share() {
-    const url = `${window.location.origin}/skills/${skill.id}`
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: skill.title,
-          text: skill.description,
-          url,
-        })
-      } catch (error) {
-        if (error instanceof Error && error.name !== "AbortError")
-          toast.error("Couldn't share this skill.")
-      }
-      return
-    }
-    await copy(url, "Link copied")
-  }
+  if (skill.is_public && !loggedIn) return null
 
   return (
     <nav
       aria-label="Skill actions"
       className="flex flex-wrap gap-2 rounded-xl border bg-card p-3"
     >
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => void copy(skill.content, "Skill copied")}
-        disabled={pending}
-      >
-        <CopyIcon aria-hidden="true" /> Copy
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => void share()}
-        disabled={pending}
-      >
-        <Share2Icon aria-hidden="true" /> Share
-      </Button>
+      {!skill.is_public && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void copy(skill.content, "Skill copied")}
+          disabled={pending}
+        >
+          <CopyIcon aria-hidden="true" /> Copy
+        </Button>
+      )}
       {loggedIn && (
         <>
           <a

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import QRCode from "qrcode"
+import { toast } from "sonner"
 import { SkillShareCard } from "@/components/skills/SkillShareCard"
 import type { Skill } from "@/api/skills"
 
+jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }))
 jest.mock("qrcode", () => ({ __esModule: true, default: { toDataURL: jest.fn() } }))
 
 const skill: Skill = {
@@ -22,8 +24,7 @@ describe("SkillShareCard", () => {
     render(<SkillShareCard skill={skill} categoryName="Research" />)
     expect(await screen.findByRole("img", { name: "QR code linking to Research assistant" })).toBeTruthy()
     expect(screen.getByText("by @alice · Research")).toBeTruthy()
-    // Share lives in the action bar above; the card keeps what only it has
-    expect(screen.queryByRole("button", { name: "Share" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Download card" })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
     // the plain skill link, without the page's ?from= back link
@@ -31,6 +32,13 @@ describe("SkillShareCard", () => {
     expect(QRCode.toDataURL).toHaveBeenCalledWith(link, expect.anything())
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(link)
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Link copied."))
+  })
+
+  it("copies the skill text from the card", async () => {
+    render(<SkillShareCard skill={skill} categoryName="Research" />)
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }))
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Private prompt body")
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Skill copied"))
   })
 
   it("never creates or renders a QR code for a private skill", () => {

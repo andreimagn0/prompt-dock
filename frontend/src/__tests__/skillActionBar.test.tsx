@@ -10,6 +10,7 @@ const skill = {
   title: "Budget my month",
   description: "Builds a monthly budget",
   content: "You are a budgeting assistant.",
+  is_public: true,
 } as Skill
 
 const links = () => screen.queryAllByRole("link").map((link) => link.textContent?.trim())
@@ -22,13 +23,17 @@ describe("SkillActionBar", () => {
     })
   })
 
-  it("shows only copy and share when logged out", () => {
-    render(<SkillActionBar skill={skill} isOwner={false} loggedIn={false} />)
+  it("shows nothing to a logged-out visitor on a public skill", () => {
+    const { container } = render(<SkillActionBar skill={skill} isOwner={false} loggedIn={false} />)
+
+    expect(container.innerHTML).toBe("")
+  })
+
+  it("keeps copy for private skills, which have no share card", () => {
+    render(<SkillActionBar skill={{ ...skill, is_public: false }} isOwner loggedIn />)
 
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Use" })).toBeNull()
-    expect(links()).toEqual([])
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull()
   })
 
   it("lets a logged-in user jump to save, fork and rate", () => {
@@ -45,7 +50,7 @@ describe("SkillActionBar", () => {
   })
 
   it("copies the skill and says so", async () => {
-    render(<SkillActionBar skill={skill} isOwner={false} loggedIn={false} />)
+    render(<SkillActionBar skill={{ ...skill, is_public: false }} isOwner loggedIn />)
     fireEvent.click(screen.getByRole("button", { name: "Copy" }))
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(skill.content)
