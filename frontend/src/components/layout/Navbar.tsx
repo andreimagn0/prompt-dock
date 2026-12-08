@@ -9,6 +9,7 @@ import { LogoutButton } from "@/components/layout/LogoutButton"
 import { ThemeToggle } from "@/components/layout/ThemeToggle"
 import { Logo } from "@/components/layout/Logo"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
+import { UserAvatar } from "@/components/common/UserAvatar"
 import { cn } from "@/lib/utils"
 import {
   Sheet,
@@ -65,6 +66,7 @@ function NavLinks() {
           <NotificationBell />
 
           <NavLink href="/profile" className={navLinkClass}>
+            <UserAvatar user={user} className="size-6 border text-xs" />
             {user.username}
           </NavLink>
 

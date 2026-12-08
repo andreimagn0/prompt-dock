@@ -1,6 +1,6 @@
 import logging
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from app.models.user import User
 from app.repository import user as user_repo
 from app.repository.skill import list_public_skills, list_user_skills
 from app.schemas.skill import SkillList
-from app.schemas.user import UserPublic, UserResponse, UserUpdate
+from app.schemas.user import UserProfile, UserResponse, UserUpdate
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -70,6 +70,47 @@ def delete_profile(
     clear_login_cookie(response)
     return {"message": "Account deleted successfully"}
 
+# PUT / DELETE /api/users/me/avatar: set or remove your profile picture (needs a token)
+
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+
+def image_type(data: bytes) -> str | None:
+    """The image type from the file's first bytes, never from what the browser says,
+    so nothing but a real PNG, JPEG or WebP is stored and served back."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+@router.put("/users/me/avatar")
+def upload_avatar(
+    file: UploadFile,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> UserResponse:
+    data = file.file.read(AVATAR_MAX_BYTES + 1)
+    if len(data) > AVATAR_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Use an image under 2 MB.")
+    content_type = image_type(data)
+    if content_type is None:
+        raise HTTPException(status_code=400, detail="Use a PNG, JPEG or WebP image.")
+
+    return user_repo.set_avatar(db, current_user, data, content_type)
+
+
+@router.delete("/users/me/avatar")
+def remove_avatar(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> UserResponse:
+    return user_repo.remove_avatar(db, current_user)
+
+
 # GET /api/users/me/skills: your own skills, private ones included, newest first (needs a token)
 # declared before /users/{id} so "me" is not read as a user id
 @router.get("/users/me/skills")
@@ -88,7 +129,7 @@ def my_skills(
 def public_profile(
     id: int, 
     db: Annotated[Session, Depends(get_db)]
-) -> UserPublic:
+) -> UserProfile:
 
     user = user_repo.get_user(db, id)
     if not user: 
@@ -116,4 +157,19 @@ def user_skills(
         page=page, 
         limit=limit,
         total=total
+    )
+
+
+# GET /api/users/{id}/avatar: anyone's profile picture. The frontend adds
+# ?v=<avatar_updated_at> to the address, so a changed picture is a new address.
+@router.get("/users/{id}/avatar")
+def get_avatar(id: int, db: Annotated[Session, Depends(get_db)]) -> Response:
+    avatar = user_repo.get_avatar(db, id)
+    if avatar is None:
+        raise HTTPException(status_code=404, detail="No profile picture")
+
+    return Response(
+        content=avatar.image,
+        media_type=avatar.content_type,
+        headers={"Cache-Control": "public, max-age=86400"},
     )

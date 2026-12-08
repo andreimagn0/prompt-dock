@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import hash_password
 from app.models.user import User
+from app.models.user_avatar import UserAvatar
 
 
 def get_user(db: Session, user_id: int) -> User | None:
@@ -78,3 +79,26 @@ def delete_user(db: Session, user: User) -> None:
     except SQLAlchemyError:
         db.rollback()
         raise
+
+
+def set_avatar(db: Session, user: User, image: bytes, content_type: str) -> User:
+    """Add or replace the user's profile picture."""
+    if user.avatar is None:
+        user.avatar = UserAvatar(image=image, content_type=content_type)
+    else:
+        user.avatar.image = image
+        user.avatar.content_type = content_type
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def remove_avatar(db: Session, user: User) -> User:
+    user.avatar = None  # delete-orphan removes the row
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def get_avatar(db: Session, user_id: int) -> UserAvatar | None:
+    return db.get(UserAvatar, user_id)
