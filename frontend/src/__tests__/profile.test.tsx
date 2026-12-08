@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
 import { AuthProvider } from "@/context/AuthContext"
 import { getMe, logout, type User } from "@/api/auth"
-import { updateMe, deleteMe, getUser, getUserSkills } from "@/api/users"
+import { updateMe, deleteMe, getUser, getUserSkills, uploadAvatar, removeAvatar } from "@/api/users"
 import { getSavedSkills } from "@/api/community"
 import { getCategories } from "@/api/categories"
 import { getCollections } from "@/api/collections"
@@ -31,6 +31,8 @@ jest.mock("@/api/users", () => ({
     deleteMe: jest.fn(),
     getUser: jest.fn(),
     getUserSkills: jest.fn(),
+    uploadAvatar: jest.fn(),
+    removeAvatar: jest.fn(),
 }))
 
 jest.mock("@/api/community", () => ({ getSavedSkills: jest.fn() }))
@@ -362,5 +364,66 @@ describe("PublicProfilePage", () => {
 
         expect((await screen.findByRole("alert")).textContent).toContain("User not found")
         expect(screen.queryByRole("heading", { name: "@alice" })).toBeNull()
+    })
+})
+
+describe("profile picture", () => {
+    const withPicture = { ...alice, avatar_updated_at: "2026-12-07T10:00:00Z" }
+    const bannerPicture = () => document.querySelector<HTMLImageElement>("main img, section img")
+    const pictureFile = (bytes: number, type = "image/png") =>
+        new File([new Uint8Array(bytes)], "me.png", { type })
+
+    it("shows the initial until a picture is added", async () => {
+        await openProfile()
+
+        expect(bannerPicture()).toBeNull()
+        expect(screen.getByText("A")).toBeTruthy()
+    })
+
+    it("uploads a picture from settings and shows it", async () => {
+        jest.mocked(uploadAvatar).mockResolvedValue(withPicture)
+        await openSettings()
+        const file = pictureFile(1000)
+
+        fireEvent.change(screen.getByLabelText("Upload a picture"), { target: { files: [file] } })
+
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profile picture updated"))
+        expect(uploadAvatar).toHaveBeenCalledWith(file)
+        expect(bannerPicture()?.getAttribute("src")).toContain("/users/1/avatar?v=2026-12-07T10%3A00%3A00Z")
+    })
+
+    it("refuses a picture over 2 MB without uploading it", async () => {
+        await openSettings()
+
+        fireEvent.change(screen.getByLabelText("Upload a picture"), {
+            target: { files: [pictureFile(2 * 1024 * 1024 + 1)] },
+        })
+
+        expect(await screen.findByText("Use an image under 2 MB.")).toBeTruthy()
+        expect(uploadAvatar).not.toHaveBeenCalled()
+    })
+
+    it("removes the picture", async () => {
+        jest.mocked(getMe).mockResolvedValue(withPicture)
+        jest.mocked(removeAvatar).mockResolvedValue({ ...alice, avatar_updated_at: null })
+        render(<AuthProvider><ProfilePage /></AuthProvider>)
+        await screen.findByRole("heading", { name: "@alice" })
+        expect(bannerPicture()).not.toBeNull()
+        fireEvent.click(screen.getByRole("button", { name: "Settings" }))
+
+        fireEvent.click(screen.getByRole("button", { name: "Remove picture" }))
+
+        await waitFor(() => expect(removeAvatar).toHaveBeenCalledTimes(1))
+        await waitFor(() => expect(bannerPicture()).toBeNull())
+    })
+
+    it("shows another user's picture on their public profile", async () => {
+        jest.mocked(getUser).mockResolvedValue({ id: 1, username: "alice", created_at: "2026-01-01", avatar_updated_at: "2026-12-07T10:00:00Z" })
+        jest.mocked(getUserSkills).mockResolvedValue({ data: [], page: 1, limit: 100, total: 0 })
+
+        render(<PublicProfilePage />)
+        await screen.findByRole("heading", { name: "@alice" })
+
+        expect(bannerPicture()?.getAttribute("src")).toContain("/users/1/avatar?v=")
     })
 })

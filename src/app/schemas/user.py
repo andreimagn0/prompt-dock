@@ -36,7 +36,12 @@ class UserPublic(BaseModel):
     username: str
     created_at: datetime
 
-# what the user sees of their own profile + UserPublic
-class UserResponse(UserPublic):
+# a profile page: UserPublic plus when the picture last changed (None without
+# one), which the frontend adds to the picture's address so a new one shows
+class UserProfile(UserPublic):
+    avatar_updated_at: datetime | None = None
+
+# what the user sees of their own profile + UserProfile
+class UserResponse(UserProfile):
     email: str
     

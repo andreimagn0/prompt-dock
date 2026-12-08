@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { getUser, getUserSkills, type PublicUser } from '@/api/users';
 import { getErrorMessage } from '@/api/api';
 import { LoadingState } from '@/components/common/LoadingState';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { getCategories, type Category } from "@/api/categories"
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -38,9 +39,7 @@ export default function PublicProfilePage() {
 
             {/* Banner */}
             <section className="flex flex-col items-center gap-4 rounded-[20px] bg-secondary p-6 md:flex-row md:p-10">
-                <div className="flex size-20 items-center justify-center rounded-full border-2 border-foreground bg-card font-heading text-4xl font-bold">
-                    {profile.username[0].toUpperCase()}
-                </div>
+                <UserAvatar user={profile} className="size-20 text-4xl" />
 
                 <div className="flex flex-col gap-1">
                     <h1 className="text-4xl font-bold">@{profile.username}</h1>

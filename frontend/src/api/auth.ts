@@ -5,6 +5,7 @@ export type User = {
     username: string;
     email: string;
     created_at: string;
+    avatar_updated_at?: string | null; // null without a profile picture
 }
 
 export type Token = {

@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { getErrorMessage } from "@/api/api"
 import type { User } from "@/api/auth"
-import { deleteMe, getUserSkills, updateMe, type UpdateUserData } from "@/api/users"
+import { deleteMe, getUserSkills, removeAvatar, updateMe, uploadAvatar, type UpdateUserData } from "@/api/users"
 import { getSavedSkills, type SavedSkill } from "@/api/community"
 import type { SkillList } from "@/api/skills"
 import { getCategories, type Category } from "@/api/categories"
@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label"
 import { SkillCard } from "@/components/skills/SkillCard"
 import { CollectionsSection } from "@/components/collections/CollectionsSection"
 import { LoadingState } from "@/components/common/LoadingState"
+import { UserAvatar } from "@/components/common/UserAvatar"
 import { ErrorState } from "@/components/common/ErrorState"
 import { EmptyState } from "@/components/common/EmptyState"
 import {
@@ -51,9 +52,7 @@ export default function ProfilePage() {
                 </Link>
 
                 <div className="flex flex-col items-center gap-4 md:flex-row">
-                    <div className="flex size-20 items-center justify-center rounded-full border-2 border-foreground bg-card font-heading text-4xl font-bold">
-                        {user.username[0].toUpperCase()}
-                    </div>
+                    <UserAvatar user={user} className="size-20 text-4xl" />
 
                     <h1 className="text-4xl font-bold">@{user.username}</h1>
                 </div>
@@ -95,6 +94,7 @@ export default function ProfilePage() {
                         </div>
                     ) : (
                         <div className="flex max-w-md flex-col gap-8">
+                            <ProfilePicture user={user} />
                             <EditProfileForm user={user} />
                             <DeleteAccount />
                         </div>
@@ -156,6 +156,60 @@ function ProfileOverview({ userId }: { userId: number }) {
             </section>
 
         </div>
+    )
+}
+
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+// Upload or remove the profile picture. The API checks the file too; checking
+// the size here first saves uploading a file it would refuse.
+function ProfilePicture({ user }: { user: User }) {
+    const { setUser } = useAuth()
+    const [error, setError] = useState("")
+    const [busy, setBusy] = useState(false)
+
+    async function save(request: () => Promise<User>, done: string) {
+        setBusy(true)
+        try {
+            setUser(await request())
+            toast.success(done)
+        } catch (err) {
+            setError(getErrorMessage(err))
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    function choose(file: File | undefined) {
+        setError("")
+        if (!file) return
+        if (file.size > AVATAR_MAX_BYTES) {
+            setError("Use an image under 2 MB.")
+            return
+        }
+        void save(() => uploadAvatar(file), "Profile picture updated")
+    }
+
+    return (
+        <section className="flex flex-col gap-3" aria-labelledby="profile-picture-heading">
+            <h2 id="profile-picture-heading" className="text-lg font-semibold">Profile picture</h2>
+            <div className="flex items-center gap-4">
+                <UserAvatar user={user} className="size-16 text-2xl" />
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="profile-picture">Upload a picture</Label>
+                    <Input id="profile-picture" type="file" accept="image/png,image/jpeg,image/webp"
+                        disabled={busy} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = "" }} />
+                    <p className="text-sm text-muted-foreground">PNG, JPEG or WebP, up to 2 MB.</p>
+                </div>
+            </div>
+            {user.avatar_updated_at && (
+                <Button type="button" variant="outline" className="self-start" disabled={busy}
+                    onClick={() => void save(removeAvatar, "Profile picture removed")}>
+                    Remove picture
+                </Button>
+            )}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </section>
     )
 }
 

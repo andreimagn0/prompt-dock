@@ -113,6 +113,7 @@ def test_update_me_email(client, auth_headers, db):
         "username": "jay",
         "email": "new@example.com",
         "created_at": response.json()["created_at"],
+        "avatar_updated_at": None,
     }
     assert stored_user(db, "jay").email == "new@example.com"
 

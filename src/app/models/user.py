@@ -61,9 +61,17 @@ class User(Base):
     forks = relationship(
         "Fork", back_populates="user", cascade="all, delete-orphan"
     )
+    avatar = relationship(
+        "UserAvatar", uselist=False, cascade="all, delete-orphan"
+    )
     notifications = relationship(
         "Notification",
         foreign_keys="Notification.recipient_id",
         back_populates="recipient",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def avatar_updated_at(self) -> datetime | None:
+        """When the profile picture last changed, or None without one."""
+        return self.avatar.updated_at if self.avatar else None

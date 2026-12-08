@@ -2,7 +2,7 @@ import api from "./api"
 import type { User } from "./auth"
 import type { SkillList } from "./skills";
 
-export type PublicUser = { id: number; username: string; created_at: string }
+export type PublicUser = { id: number; username: string; created_at: string; avatar_updated_at?: string | null }
 
 export type UpdateUserData = {
     current_password: string
@@ -27,3 +27,13 @@ export const getUserSkills = (
 // GET /users/me/skills: the logged-in user's own skills, private ones included, newest first
 export const getMySkills = (params?: { page?: number; limit?: number }) =>
     api.get<SkillList>("/users/me/skills", { params }).then((r) => r.data)
+
+// PUT /users/me/avatar: a PNG, JPEG or WebP under 2 MB
+export const uploadAvatar = (file: File) => {
+    const form = new FormData()
+    form.append("file", file)
+    return api.put<User>("/users/me/avatar", form).then((r) => r.data)
+}
+
+export const removeAvatar = () =>
+    api.delete<User>("/users/me/avatar").then((r) => r.data)
