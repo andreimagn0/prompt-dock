@@ -178,8 +178,6 @@ export function SkillDetail({ skillId, from }: Props) {
                 </div>
               )}
             </header>
-
-            <SkillActionBar skill={skill} isOwner={user?.id === skill.user_id} loggedIn={user !== null} />
             <SkillShareCard skill={skill} categoryName={categoryName} />
 
             <SkillCommunity
@@ -220,6 +218,7 @@ export function SkillDetail({ skillId, from }: Props) {
                   <PromptText text={skill.content} />
                 </div>
               </section>
+              <SkillActionBar skill={skill} isOwner={user?.id === skill.user_id} loggedIn={user !== null} />
             </SkillCommunity>
           </>
         )}
