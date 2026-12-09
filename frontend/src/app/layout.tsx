@@ -7,7 +7,7 @@ import { AuthProvider } from "@/context/AuthContext"
 
 export const metadata: Metadata = {
   title: "Prompt-Dock",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/logo-icon.png" },
 }
 
 export default function RootLayout({

@@ -15,6 +15,10 @@ export type Notification = {
   target_skill_id: number | null
 }
 
+export type EmailNotificationPreference = {
+  email_enabled: boolean
+}
+
 export async function getNotifications(): Promise<Notification[]> {
   const response = await api.get<Notification[]>("/notifications")
   return response.data
@@ -43,4 +47,25 @@ export async function deleteNotification(id: number): Promise<void> {
 
 export async function clearNotifications(): Promise<void> {
   await api.delete("/notifications")
+}
+
+export async function getEmailNotificationPreference(): Promise<boolean> {
+  const response = await api.get<EmailNotificationPreference>(
+    "/notifications/email-preference"
+  )
+
+  return response.data.email_enabled
+}
+
+export async function updateEmailNotificationPreference(
+  emailEnabled: boolean
+): Promise<boolean> {
+  const response = await api.put<EmailNotificationPreference>(
+    "/notifications/email-preference",
+    {
+      email_enabled: emailEnabled,
+    }
+  )
+
+  return response.data.email_enabled
 }
