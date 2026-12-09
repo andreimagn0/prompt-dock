@@ -25,7 +25,7 @@ import {
 } from "@/lib/notifications"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordError } from "@/lib/password"
 import { Button } from "@/components/ui/button"
 import { LogoutButton } from "@/components/layout/LogoutButton"
 import { Input } from "@/components/ui/input"
@@ -455,6 +455,11 @@ function EditProfileForm({ user }: { user: User }) {
 
         if (newPassword !== confirmNewPassword) {
             setError("New passwords do not match")
+            return
+        }
+
+        if (newPassword && passwordError(newPassword)) {
+            setError(passwordError(newPassword))
             return
         }
 

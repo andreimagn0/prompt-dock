@@ -1,13 +1,25 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 # one rule for every password a user chooses (register and password change).
 # Login and current_password are not checked, so older accounts can still sign in.
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
-Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)]
+
+
+def _letter_and_number(password: str) -> str:
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        raise ValueError("Password must contain at least one letter and one number")
+    return password
+
+
+Password = Annotated[
+    str,
+    Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH),
+    AfterValidator(_letter_and_number),
+]
 
 # create new user
 # prevent username from contaiing @
