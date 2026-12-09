@@ -12,6 +12,7 @@ from app.models.skill_version import SkillVersion
 from app.models.tag import Tag
 from app.models.user import User
 from app.models.user_avatar import UserAvatar
+from app.models.notification_preference import NotificationPreference
 from app.models.workflow import Workflow
 
 __all__ = [

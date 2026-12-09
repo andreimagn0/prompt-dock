@@ -1,4 +1,7 @@
 from fastapi import APIRouter, Depends, status
+from pydantic import BaseModel
+
+from app.models.notification_preference import NotificationPreference
 
 from app.core.dependencies import (
     DbSession,
@@ -12,6 +15,8 @@ from app.schemas.notification import (
 )
 from app.services.notification import NotificationService
 
+class EmailNotificationPreference(BaseModel):
+    email_enabled: bool
 
 router = APIRouter(
     prefix="/notifications",
@@ -35,6 +40,54 @@ def unread_count(
     return {
         "unread_count": NotificationService(db).unread_count(current_user.id)
     }
+
+
+@router.get(
+    "/email-preference",
+    response_model=EmailNotificationPreference,
+)
+def get_email_notification_preference(
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    preference = db.get(
+        NotificationPreference,
+        current_user.id,
+    )
+
+    return {
+        "email_enabled":
+            True if preference is None else preference.email_enabled
+    }
+
+
+@router.put(
+    "/email-preference",
+    response_model=EmailNotificationPreference,
+)
+def update_email_notification_preference(
+    data: EmailNotificationPreference,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+):
+    preference = db.get(
+        NotificationPreference,
+        current_user.id,
+    )
+
+    if preference is None:
+        preference = NotificationPreference(
+            user_id=current_user.id,
+            email_enabled=data.email_enabled,
+        )
+        db.add(preference)
+    else:
+        preference.email_enabled = data.email_enabled
+
+    db.commit()
+    db.refresh(preference)
+
+    return preference
 
 
 @router.put("/{notification_id}/read", response_model=NotificationResponse)

@@ -71,6 +71,18 @@ class Settings(BaseSettings):
     # local environments, where the API may run over plain http://localhost.
     cookie_secure: bool | None = None
 
+    email_notifications_enabled: bool = False
+
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_username: str | None = None
+    smtp_password: str | None = Field(default=None, repr=False)
+    smtp_starttls: bool = False
+
+    email_from: str = "notifications@promptdock.local"
+
+    site_url: str = "http://localhost:3000"
+
     @field_validator("environment")
     @classmethod
     def _normalize_environment(cls, value: str) -> str:
