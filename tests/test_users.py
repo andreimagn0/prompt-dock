@@ -181,26 +181,26 @@ def test_update_me_only_changes_current_user(client, auth_headers, db):
 def test_change_password(client, auth_headers, db):
     old_hash = stored_user(db, "jay").password_hash
 
-    response = client.put(f"{API}/me", headers=auth_headers, json={"current_password": "secret123", "new_password": "brand-new-pass"})
+    response = client.put(f"{API}/me", headers=auth_headers, json={"current_password": "secret123", "new_password": "brand-new-pass1"})
 
     assert response.status_code == 200
-    assert "brand-new-pass" not in response.text
+    assert "brand-new-pass1" not in response.text
     assert "secret123" not in response.text
     assert not {"password", "password_hash", "new_password", "current_password"} & response.json().keys()
 
     new_hash = stored_user(db, "jay").password_hash
     assert new_hash != old_hash
-    assert new_hash != "brand-new-pass"
-    assert "brand-new-pass" not in new_hash
-    assert verify_password("brand-new-pass", new_hash)
+    assert new_hash != "brand-new-pass1"
+    assert "brand-new-pass1" not in new_hash
+    assert verify_password("brand-new-pass1", new_hash)
 
     client.cookies.clear()
     assert client.post(f"{V1}/auth/login", json={"identifier": "jay", "password": "secret123"}).status_code == 401
-    assert client.post(f"{V1}/auth/login", json={"identifier": "jay", "password": "brand-new-pass"}).status_code == 200
+    assert client.post(f"{V1}/auth/login", json={"identifier": "jay", "password": "brand-new-pass1"}).status_code == 200
 
 
 def test_change_password_keeps_current_token_valid(client, auth_headers):
-    client.put(f"{API}/me", headers=auth_headers, json={"current_password": "secret123", "new_password": "brand-new-pass"})
+    client.put(f"{API}/me", headers=auth_headers, json={"current_password": "secret123", "new_password": "brand-new-pass1"})
 
     # JWTs are stateless, so tokens issued before the change work until they expire
     assert client.get(f"{API}/me", headers=auth_headers).status_code == 200
@@ -209,7 +209,7 @@ def test_change_password_keeps_current_token_valid(client, auth_headers):
 def test_change_password_wrong_current_password(client, auth_headers, db):
     old_hash = stored_user(db, "jay").password_hash
 
-    response = client.put(f"{API}/me", headers=auth_headers, json={"current_password": "wrong", "new_password": "brand-new-pass"})
+    response = client.put(f"{API}/me", headers=auth_headers, json={"current_password": "wrong", "new_password": "brand-new-pass1"})
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Current password is incorrect"}
@@ -231,7 +231,7 @@ def test_change_password_length_rejected_without_echo(client, auth_headers, db, 
 
 
 def test_change_password_at_length_limits(client, auth_headers, db):
-    for new_password in ("exactly8", "y" * 128):
+    for new_password in ("exactly8", "y" * 127 + "1"):
         current = "secret123" if new_password == "exactly8" else "exactly8"
         response = client.put(f"{API}/me", headers=auth_headers, json={"current_password": current, "new_password": new_password})
         assert response.status_code == 200

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import jwt
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.settings import settings
@@ -48,6 +49,15 @@ def test_register_password_length(client):
     assert too_short.json()["detail"][0]["loc"] == ["body", "password"]
     assert too_long.status_code == 422
     assert shortest.status_code == 201
+
+
+@pytest.mark.parametrize("password", ["onlyletters", "12345678"])
+def test_register_password_needs_a_letter_and_a_number(client, password):
+    response = client.post(f"{API}/register", json={**NEW_USER, "password": password})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "password"]
+    assert password not in response.text
 
 
 def test_validation_errors_do_not_echo_passwords(client):

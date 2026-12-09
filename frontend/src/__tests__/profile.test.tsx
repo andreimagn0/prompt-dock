@@ -96,8 +96,8 @@ describe("ProfilePage settings", () => {
         jest.mocked(updateMe).mockResolvedValue(alice)
         await openSettings()
 
-        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass" } })
-        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass1" } })
+        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "brand-new-pass1" } })
         fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
         fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
@@ -106,7 +106,7 @@ describe("ProfilePage settings", () => {
             current_password: "password123",
             username: "alice",
             email: "alice@example.com",
-            new_password: "brand-new-pass",
+            new_password: "brand-new-pass1",
         })
         for (const label of ["New password", "Confirm new password", "Current password"]) {
             expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe("")
@@ -116,12 +116,24 @@ describe("ProfilePage settings", () => {
     it("stops when the new passwords do not match", async () => {
         await openSettings()
 
-        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass" } })
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "brand-new-pass1" } })
         fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "different-pass" } })
         fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
         fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
         expect((await screen.findByRole("alert")).textContent).toBe("New passwords do not match")
+        expect(updateMe).not.toHaveBeenCalled()
+    })
+
+    it("stops when the new password has no number", async () => {
+        await openSettings()
+
+        fireEvent.change(screen.getByLabelText("New password"), { target: { value: "onlyletters" } })
+        fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "onlyletters" } })
+        fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "password123" } })
+        fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+        expect((await screen.findByRole("alert")).textContent).toBe("Password must contain at least one letter and one number")
         expect(updateMe).not.toHaveBeenCalled()
     })
 
@@ -134,7 +146,7 @@ describe("ProfilePage settings", () => {
         expect(newPassword.required).toBe(false)
         expect(screen.getByLabelText<HTMLInputElement>("Confirm new password").required).toBe(false)
 
-        fireEvent.change(newPassword, { target: { value: "brand-new-pass" } })
+        fireEvent.change(newPassword, { target: { value: "brand-new-pass1" } })
         expect(screen.getByLabelText<HTMLInputElement>("Confirm new password").required).toBe(true)
     })
 

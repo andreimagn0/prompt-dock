@@ -290,7 +290,7 @@ export function SkillForm({
             id={FIELD_IDS.content}
             required
             rows={10}
-            className="font-mono"
+            className="h-64 resize-y font-mono field-sizing-fixed"
             value={values.content}
             onChange={(e) => {
               update("content", e.target.value)

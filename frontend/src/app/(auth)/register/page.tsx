@@ -6,7 +6,7 @@ import { getErrorMessage } from "@/api/api"
 import { useAuth } from "@/context/AuthContext"
 import { useRouter } from "next/navigation"
 import { register } from "@/api/auth"
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordError } from "@/lib/password"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -34,6 +34,11 @@ export default function RegisterPage() {
         
         if (password !== confirmPassword) {
             setError("Passwords do not match")
+            return
+        }
+
+        if (passwordError(password)) {
+            setError(passwordError(password))
             return
         }
 
@@ -80,7 +85,7 @@ export default function RegisterPage() {
                     <Input
                         id="password"
                         type="password"
-                        placeholder={`password (at least ${PASSWORD_MIN_LENGTH} characters)`}
+                        placeholder={`at least ${PASSWORD_MIN_LENGTH} characters, with a letter and a number`}
                         autoComplete="new-password"
                         required minLength={PASSWORD_MIN_LENGTH}
                         maxLength={PASSWORD_MAX_LENGTH}
