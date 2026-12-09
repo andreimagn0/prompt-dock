@@ -214,7 +214,8 @@ export function SkillDetail({ skillId, from }: Props) {
                 <h2 id="skill-content-heading" className="text-lg font-semibold">
                   Skill content
                 </h2>
-                <div className={cn("rounded-[20px] border-[1.5px] bg-card p-5 md:p-6", color.border)}>
+                {/* Capped until the reader drags the corner (dragging sets an inline height) */}
+                <div className={cn("resize-y overflow-y-auto rounded-[20px] border-[1.5px] bg-card p-5 md:p-6 [&:not([style])]:max-h-[32rem]", color.border)}>
                   <PromptText text={skill.content} />
                 </div>
               </section>
