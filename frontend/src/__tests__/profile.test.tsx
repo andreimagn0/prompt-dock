@@ -6,6 +6,7 @@ import { updateMe, deleteMe, getUser, getUserSkills, uploadAvatar, removeAvatar 
 import { getSavedSkills } from "@/api/community"
 import { getCategories } from "@/api/categories"
 import { getCollections } from "@/api/collections"
+import { getEmailNotificationPreference } from "@/lib/notifications"
 import type { Skill } from "@/api/skills"
 import ProfilePage from "@/app/(main)/(protected)/profile/page"
 import PublicProfilePage from "@/app/(main)/users/[userId]/page"
@@ -38,6 +39,7 @@ jest.mock("@/api/users", () => ({
 jest.mock("@/api/community", () => ({ getSavedSkills: jest.fn() }))
 jest.mock("@/api/categories", () => ({ getCategories: jest.fn() }))
 jest.mock("@/api/collections", () => ({ getCollections: jest.fn() }))
+jest.mock("@/lib/notifications", () => ({ getEmailNotificationPreference: jest.fn(), updateEmailNotificationPreference: jest.fn() }))
 
 const alice = { id: 1, username: "alice", email: "alice@example.com", created_at: "2026-01-01" }
 
@@ -66,6 +68,7 @@ beforeEach(() => {
     jest.mocked(getSavedSkills).mockResolvedValue([])
     jest.mocked(getCategories).mockResolvedValue([])
     jest.mocked(getCollections).mockResolvedValue([])
+    jest.mocked(getEmailNotificationPreference).mockResolvedValue(true)
 })
 
 describe("ProfilePage settings", () => {
